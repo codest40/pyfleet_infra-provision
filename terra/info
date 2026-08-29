@@ -1,8 +1,0 @@
-
-# Complete last stage
-
-app + db conn
-alb + waf + cloudfront
-alb logs via s3
-waf + cloudfront logs via cloudwatch
-
