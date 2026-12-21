@@ -4,7 +4,7 @@
 ### Overview:
 
 PyFleet Project (Terraform + AWS) is an AWS-based platform deployment project demonstrating
-DevOps, SRE, and Platform Engineering best practices. The infrastructure is
+DevOps and Cloud best practices. The infrastructure is
 modular, reusable, and fully automated with Terraform, providing:
 
   - EC2-based web application deployment (pyfleet app) in private subnets
