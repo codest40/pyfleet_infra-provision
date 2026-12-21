@@ -20,7 +20,7 @@ data "aws_ec2_managed_prefix_list" "cloudfront" {
 # -------------------------
 resource "aws_security_group" "alb_sg" {
   name        = var.alb_sg_name
-  description = "Allow HTTP and HTTPS from CloudFront only"
+  description = "Allow only HTTPS from CloudFront alone"
   vpc_id      = var.vpc_id
 
   # Allow HTTPS from CloudFront 
