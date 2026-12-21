@@ -11,7 +11,7 @@ This repository focuses on correctness, separation of concerns, and gradual infr
 The project covers two main areas:
 
 - **Infrastructure as Code (IaC)** using Terraform
-- **CI/CD automation** using GitHub Actions with AWS OIDC authentication
+- **CI/CD automation and Cloud** using GitHub Actions with AWS OIDC authentication
 
 Each area is fully implemented and documented **inside its own directory** to keep the root clean and maintainable.
 
