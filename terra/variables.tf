@@ -26,24 +26,21 @@ variable "required_capacity" {
 }
 
 # -------------------------
-# DuckDNS / Domain
+# Domain
 # -------------------------
-variable "duckdns_token" {
-  description = "DuckDNS API token"
+variable "route53_zone_id" {
+  description = "Existing Route 53 hosted zone ID"
   type        = string
-  sensitive   = true
-}
-
-variable "duckdns_domain" {
-  description = "DuckDNS domain"
-  type        = string
-  sensitive   = true
 }
 
 variable "domain_name" {
-  description = "Custom domain name for ACM / CloudFront"
+  description = "Public application hostname served through CloudFront"
   type        = string
-  sensitive   = true
+}
+
+variable "origin_domain_name" {
+  description = "Private application origin hostname pointing to ALB"
+  type        = string
 }
 
 # -------------------------
