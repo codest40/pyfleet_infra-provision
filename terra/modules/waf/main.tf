@@ -389,6 +389,7 @@ resource "aws_wafv2_ip_set" "admin" {
   tags = var.tags
 }
 
+
 # =======================================================
 # CLOUDWATCH LOGGING
 # =======================================================
@@ -396,7 +397,6 @@ resource "aws_wafv2_ip_set" "admin" {
 resource "aws_cloudwatch_log_group" "waf_logs" {
   count = var.enable_logging ? 1 : 0
 
-  # AWS WAF requires this prefix for its log groups.
   name              = "aws-waf-logs-${var.name}"
   retention_in_days = 90
 
@@ -411,9 +411,22 @@ resource "aws_wafv2_web_acl_logging_configuration" "this" {
   resource_arn            = aws_wafv2_web_acl.this.arn
   log_destination_configs = [aws_cloudwatch_log_group.waf_logs[0].arn]
 
+  # Redact application authorization credentials.
   redacted_fields {
     single_header {
-      name = "Authorization"
+      name = "authorization"
+    }
+  }
+
+  # Redact the CloudFront origin verification secret
+  # whenever origin-header validation is enabled.
+  dynamic "redacted_fields" {
+    for_each = var.enable_origin_header_validation ? [1] : []
+
+    content {
+      single_header {
+        name = lower(var.origin_header_name)
+      }
     }
   }
 }
