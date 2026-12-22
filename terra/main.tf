@@ -6,11 +6,6 @@ provider "aws" {
   region = var.region
 }
 
-provider "aws" {
-  alias  = "us_east_1"
-  region = "us-east-1"
-}
-
 # -------------------------
 # NETWORK MODULE
 # -------------------------
@@ -55,8 +50,17 @@ module "ecr" {
 # ACM MODULE
 # -------------------------
 module "acm" {
-  source      = "./modules/acm"
-  domain_name = var.domain_name
+  source = "./modules/acm"
+
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+  }
+
+  domain_name        = var.domain_name
+  origin_domain_name = var.origin_domain_name
+  route53_zone_id    = var.route53_zone_id
+  tags               = var.tags
 }
 
 # -------------------------
