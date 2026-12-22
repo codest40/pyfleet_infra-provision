@@ -2,9 +2,8 @@
 # DuckDNS updater
 # -------------------------
 # NOTE:
-# DuckDNS does not have an official Terraform provider.
-# We use a null_resource with local-exec for learning purposes.
-# This runs on local machine, not inside AWS.
+# DuckDNS does not have an official Terraform provider, used a null_resource with local-exec for learning purposes.
+
 # -------------------------
 
 # -------------------------
