@@ -131,9 +131,12 @@ module "waf_alb" {
 # CLOUD FRONT MODULE
 # -------------------------
 module "cloudfront" {
-  source          = "./modules/cloudfront"
-  name            = "pyfleet-cdn"
-  alb_dns_name    = module.alb.alb_dns_name
+  source = "./modules/cloudfront"
+
+  name                = "pyfleet-cdn"
+  domain_name         = var.domain_name
+  origin_domain_name  = var.origin_domain_name
+
   certificate_arn = module.acm.cloudfront_cert_arn
   web_acl_arn     = module.waf_cf.web_acl_arn
 
@@ -143,6 +146,7 @@ module "cloudfront" {
   enable_logging = true
   tags           = var.tags
 }
+
 
 # -------------------------
 # ASG MODULES (Blue/Green)
