@@ -1,5 +1,6 @@
+
 # =======================================================
-# ASG Module
+# ASG MODULE
 # =======================================================
 # - Launch Template with IAM, SGs, and ECR Docker setup
 # - Auto Scaling Group in private subnets
@@ -7,6 +8,50 @@
 # - CPU + Memory based scaling
 # - Blue/Green deployment support
 # =======================================================
+
+
+# -------------------------
+# SECURITY GROUP
+# -------------------------
+resource "aws_security_group" "asg_sg" {
+  name        = "${var.asg_name}-${var.name_suffix}-sg"
+  description = "Security group for ${var.name_suffix} application instances"
+  vpc_id      = var.vpc_id
+
+  # SSH access from bastion only
+  ingress {
+    description     = "Allow SSH from bastion"
+    from_port       = 22
+    to_port         = 22
+    protocol        = "tcp"
+    security_groups = [var.bastion_sg_id]
+  }
+
+  # HTTP access from ALB only
+  ingress {
+    description     = "Allow HTTP from ALB"
+    from_port       = 80
+    to_port         = 80
+    protocol        = "tcp"
+    security_groups = [var.alb_security_group_id]
+  }
+
+  # Outbound access
+  egress {
+    description = "Allow outbound traffic"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name    = "${var.asg_name}-${var.name_suffix}-sg"
+    Project = "pyfleet"
+    Env     = var.environment
+  }
+}
+
 
 # -------------------------
 # LAUNCH TEMPLATE
@@ -18,19 +63,22 @@ resource "aws_launch_template" "web_lt" {
   key_name      = var.key_name
 
   # -------------------------
-  # IAM Instance Profile
+  # IAM INSTANCE PROFILE
   # -------------------------
   iam_instance_profile {
     name = var.iam_instance_profile_name
   }
 
   # -------------------------
-  # Security Groups
+  # SECURITY GROUP
   # -------------------------
-  vpc_security_group_ids = var.security_group_ids
+  vpc_security_group_ids = [
+    aws_security_group.asg_sg.id
+  ]
 
   # -------------------------
-  # User Data: Docker + ECR + CloudWatch Agent
+  # USER DATA
+  # Docker + ECR + CloudWatch Agent
   # -------------------------
   user_data = base64encode(<<-EOF
     #!/bin/bash
@@ -38,20 +86,30 @@ resource "aws_launch_template" "web_lt" {
 
     yum update -y
     amazon-linux-extras install docker -y
+
     systemctl enable docker
     systemctl start docker
 
-    # Install CloudWatch Agent
+    # -------------------------
+    # INSTALL CLOUDWATCH AGENT
+    # -------------------------
     yum install -y amazon-cloudwatch-agent
 
-    # CloudWatch Agent config (Memory metrics)
+    # -------------------------
+    # CLOUDWATCH AGENT CONFIG
+    # -------------------------
     cat <<CONFIG > /opt/aws/amazon-cloudwatch-agent/bin/config.json
     {
       "metrics": {
         "namespace": "Pyfleet/EC2",
+        "append_dimensions": {
+          "AutoScalingGroupName": "$${aws:AutoScalingGroupName}"
+        },
         "metrics_collected": {
           "mem": {
-            "measurement": ["mem_used_percent"],
+            "measurement": [
+              "mem_used_percent"
+            ],
             "metrics_collection_interval": 60
           }
         }
@@ -60,16 +118,27 @@ resource "aws_launch_template" "web_lt" {
     CONFIG
 
     /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
-      -a fetch-config -m ec2 \
-      -c file:/opt/aws/amazon-cloudwatch-agent/bin/config.json -s
+      -a fetch-config \
+      -m ec2 \
+      -c file:/opt/aws/amazon-cloudwatch-agent/bin/config.json \
+      -s
 
-    # Login to ECR and pull image
+    # -------------------------
+    # ECR AUTHENTICATION
+    # -------------------------
     aws ecr get-login-password --region ${var.region} \
-      | docker login --username AWS --password-stdin ${var.ecr_repo_url}
+      | docker login \
+        --username AWS \
+        --password-stdin ${var.ecr_repo_url}
 
+    # -------------------------
+    # PULL APPLICATION IMAGE
+    # -------------------------
     docker pull ${var.ecr_repo_url}:latest
 
-    # Systemd service
+    # -------------------------
+    # SYSTEMD APPLICATION SERVICE
+    # -------------------------
     cat <<SERVICE > /etc/systemd/system/pyfleet.service
     [Unit]
     Description=pyfleet Docker Container
@@ -88,42 +157,11 @@ resource "aws_launch_template" "web_lt" {
     systemctl daemon-reload
     systemctl enable pyfleet
     systemctl start pyfleet
+
   EOF
   )
 }
 
-# -------------------------
-# Security Groups
-# -------------------------
-resource "aws_security_group" "asg_sg" {
-  name   = "${var.asg_name}-${var.name_suffix}-sg"
-  vpc_id = var.vpc_id
-
-  ingress {
-    description     = "Allow SSH from bastion"
-    from_port       = 22
-    to_port         = 22
-    protocol        = "tcp"
-    security_groups = [var.bastion_sg_id]
-  }
-
-  # Outbound to DB
-  egress {
-    description     = "Allow outbound Postgres to DB"
-    from_port       = 5432
-    to_port         = 5432
-    protocol        = "tcp"
-    security_groups = var.db_security_group_id != "" ? [var.db_security_group_id] : []
-  }
-
-  # Allow all other outbound
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-}
 
 # -------------------------
 # AUTO SCALING GROUP
@@ -143,9 +181,11 @@ resource "aws_autoscaling_group" "web_asg" {
   vpc_zone_identifier = var.subnet_ids
 
   health_check_type         = "ELB"
-  health_check_grace_period = 60
+  health_check_grace_period = 300
 
-  target_group_arns = [var.alb_target_group_arn]
+  target_group_arns = [
+    var.alb_target_group_arn
+  ]
 
   force_delete = true
 
@@ -174,11 +214,12 @@ resource "aws_autoscaling_group" "web_asg" {
   }
 }
 
+
 # -------------------------
-# SCALING POLICIES
+# CPU SCALING POLICIES
 # -------------------------
 resource "aws_autoscaling_policy" "cpu_scale_up" {
-  name                   = "${var.asg_name}-cpu-scale-up"
+  name                   = "${var.asg_name}-${var.name_suffix}-cpu-scale-up"
   autoscaling_group_name = aws_autoscaling_group.web_asg.name
   adjustment_type        = "ChangeInCapacity"
   scaling_adjustment     = var.cpu_scale_up_adjustment
@@ -186,15 +227,19 @@ resource "aws_autoscaling_policy" "cpu_scale_up" {
 }
 
 resource "aws_autoscaling_policy" "cpu_scale_down" {
-  name                   = "${var.asg_name}-cpu-scale-down"
+  name                   = "${var.asg_name}-${var.name_suffix}-cpu-scale-down"
   autoscaling_group_name = aws_autoscaling_group.web_asg.name
   adjustment_type        = "ChangeInCapacity"
   scaling_adjustment     = -var.cpu_scale_down_adjustment
   cooldown               = 300
 }
 
+
+# -------------------------
+# MEMORY SCALING POLICIES
+# -------------------------
 resource "aws_autoscaling_policy" "mem_scale_up" {
-  name                   = "${var.asg_name}-mem-scale-up"
+  name                   = "${var.asg_name}-${var.name_suffix}-mem-scale-up"
   autoscaling_group_name = aws_autoscaling_group.web_asg.name
   adjustment_type        = "ChangeInCapacity"
   scaling_adjustment     = var.mem_scale_up_adjustment
@@ -202,12 +247,13 @@ resource "aws_autoscaling_policy" "mem_scale_up" {
 }
 
 resource "aws_autoscaling_policy" "mem_scale_down" {
-  name                   = "${var.asg_name}-mem-scale-down"
+  name                   = "${var.asg_name}-${var.name_suffix}-mem-scale-down"
   autoscaling_group_name = aws_autoscaling_group.web_asg.name
   adjustment_type        = "ChangeInCapacity"
   scaling_adjustment     = -var.mem_scale_down_adjustment
   cooldown               = 300
 }
+
 
 # -------------------------
 # CPU CLOUDWATCH ALARMS
@@ -222,7 +268,9 @@ resource "aws_cloudwatch_metric_alarm" "cpu_high" {
   statistic           = "Average"
   threshold           = var.cpu_high_threshold
 
-  alarm_actions = [aws_autoscaling_policy.cpu_scale_up.arn]
+  alarm_actions = [
+    aws_autoscaling_policy.cpu_scale_up.arn
+  ]
 
   dimensions = {
     AutoScalingGroupName = aws_autoscaling_group.web_asg.name
@@ -239,12 +287,15 @@ resource "aws_cloudwatch_metric_alarm" "cpu_low" {
   statistic           = "Average"
   threshold           = var.cpu_low_threshold
 
-  alarm_actions = [aws_autoscaling_policy.cpu_scale_down.arn]
+  alarm_actions = [
+    aws_autoscaling_policy.cpu_scale_down.arn
+  ]
 
   dimensions = {
     AutoScalingGroupName = aws_autoscaling_group.web_asg.name
   }
 }
+
 
 # -------------------------
 # MEMORY CLOUDWATCH ALARMS
@@ -259,7 +310,9 @@ resource "aws_cloudwatch_metric_alarm" "mem_high" {
   statistic           = "Average"
   threshold           = var.mem_high_threshold
 
-  alarm_actions = [aws_autoscaling_policy.mem_scale_up.arn]
+  alarm_actions = [
+    aws_autoscaling_policy.mem_scale_up.arn
+  ]
 
   dimensions = {
     AutoScalingGroupName = aws_autoscaling_group.web_asg.name
@@ -276,7 +329,9 @@ resource "aws_cloudwatch_metric_alarm" "mem_low" {
   statistic           = "Average"
   threshold           = var.mem_low_threshold
 
-  alarm_actions = [aws_autoscaling_policy.mem_scale_down.arn]
+  alarm_actions = [
+    aws_autoscaling_policy.mem_scale_down.arn
+  ]
 
   dimensions = {
     AutoScalingGroupName = aws_autoscaling_group.web_asg.name
