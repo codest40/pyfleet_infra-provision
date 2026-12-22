@@ -79,7 +79,8 @@ module "waf_alb" {
   login_rate_limit   = 10
   api_rate_limit     = 200
   admin_ip_allowlist = ["203.0.113.10/32"]
-  blocked_countries  = ["CN", "RU"]
+  admin_paths        = ["/admin"]
+  blocked_countries  = ["CR", "US"]
   enable_logging     = false
   tags               = var.tags
 }
@@ -92,7 +93,8 @@ module "waf_cf" {
   login_rate_limit   = 10
   api_rate_limit     = 200
   admin_ip_allowlist = ["203.0.113.10/32"]
-  blocked_countries  = ["CN", "RU"]
+  admin_paths        = ["/admin"]
+  blocked_countries  = ["CR", "US"]
   enable_logging     = true
   tags               = var.tags
 }
