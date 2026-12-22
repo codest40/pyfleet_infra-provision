@@ -9,7 +9,8 @@
 # =======================================================
 
 locals {
-  # Normalize paths so that both /admin and /admin/ work.
+  # Normalize paths so that /admin and /admin/ are
+  # treated as the same administrative route.
   admin_path_roots = [
     for path in var.admin_paths : trimsuffix(path, "/")
   ]
@@ -37,12 +38,22 @@ resource "aws_wafv2_web_acl" "this" {
         length(var.admin_paths) == 0 ||
         length(var.admin_ip_allowlist) > 0
       )
+
       error_message = "admin_paths cannot be configured without at least one admin IP in admin_ip_allowlist."
+    }
+
+    precondition {
+      condition = alltrue([
+        for path in var.admin_paths :
+        startswith(path, "/") && trim(path, "/") != ""
+      ])
+
+      error_message = "Every admin path must be a valid non-root URI path beginning with '/'."
     }
   }
 
   # -----------------------------------------------------
-  # Login rate limit
+  # LOGIN RATE LIMIT
   # -----------------------------------------------------
   rule {
     name     = "LoginRateLimit"
@@ -67,7 +78,7 @@ resource "aws_wafv2_web_acl" "this" {
   }
 
   # -----------------------------------------------------
-  # API rate limit
+  # API RATE LIMIT
   # -----------------------------------------------------
   rule {
     name     = "ApiRateLimit"
@@ -92,26 +103,30 @@ resource "aws_wafv2_web_acl" "this" {
   }
 
   # -----------------------------------------------------
-  # Restrict administrative routes to trusted IPs
+  # ADMIN ROUTE IP RESTRICTION
   # -----------------------------------------------------
-  # This rule is created only when both admin_paths and
-  # admin_ip_allowlist contain values.
+  # One rule is created for each configured admin path.
   #
-  # Requests are blocked when:
-  # 1. Their URI matches an administrative path.
-  # 2. Their source IP is NOT in the admin IP set.
+  # A request is blocked when:
+  # 1. Its URI matches the configured path exactly
+  #    or starts with that path followed by '/'.
+  # 2. Its source IP is NOT in the admin IP set.
   #
-  # This is enabled on the CloudFront Web ACL,
-  # where WAF sees the actual viewer/client IP.
+  # This restriction should be configured on the
+  # CloudFront Web ACL to inspect viewer/client IPs.
+
   dynamic "rule" {
     for_each = (
       length(var.admin_paths) > 0 &&
       length(var.admin_ip_allowlist) > 0
-    ) ? [1] : []
+    ) ? {
+      for index, path in local.admin_path_roots :
+      tostring(index) => path
+    } : {}
 
     content {
-      name     = "RestrictAdminRoutes"
-      priority = 300
+      name     = "RestrictAdminRoute-${rule.key}"
+      priority = 300 + tonumber(rule.key)
 
       action {
         block {}
@@ -120,59 +135,48 @@ resource "aws_wafv2_web_acl" "this" {
       statement {
         and_statement {
 
-          # Match any configured administrative path.
+          # Match the administrative route.
           statement {
             or_statement {
 
-              dynamic "statement" {
-                for_each = local.admin_path_roots
+              # Exact path match, e.g. /admin
+              statement {
+                byte_match_statement {
+                  search_string         = rule.value
+                  positional_constraint = "EXACTLY"
 
-                content {
-                  # Match either the exact path or its
-                  # child paths.
-                  or_statement {
+                  field_to_match {
+                    uri_path {}
+                  }
 
-                    # Exact path match, e.g. /admin
-                    statement {
-                      byte_match_statement {
-                        search_string         = statement.value
-                        positional_constraint = "EXACTLY"
+                  text_transformation {
+                    priority = 0
+                    type     = "NONE"
+                  }
+                }
+              }
 
-                        field_to_match {
-                          uri_path {}
-                        }
+              # Child path match, e.g. /admin/users
+              statement {
+                byte_match_statement {
+                  search_string         = "${rule.value}/"
+                  positional_constraint = "STARTS_WITH"
 
-                        text_transformation {
-                          priority = 0
-                          type     = "NONE"
-                        }
-                      }
-                    }
+                  field_to_match {
+                    uri_path {}
+                  }
 
-                    # Child path match, e.g. /admin/users
-                    statement {
-                      byte_match_statement {
-                        search_string         = "${statement.value}/"
-                        positional_constraint = "STARTS_WITH"
-
-                        field_to_match {
-                          uri_path {}
-                        }
-
-                        text_transformation {
-                          priority = 0
-                          type     = "NONE"
-                        }
-                      }
-                    }
+                  text_transformation {
+                    priority = 0
+                    type     = "NONE"
                   }
                 }
               }
             }
           }
 
-          # The source IP must NOT belong to the admin
-          # IP set for this blocking rule to match.
+          # Block when the source IP is not in the
+          # configured administrative IP set.
           statement {
             not_statement {
               statement {
@@ -188,13 +192,13 @@ resource "aws_wafv2_web_acl" "this" {
       visibility_config {
         cloudwatch_metrics_enabled = true
         sampled_requests_enabled   = true
-        metric_name                = "restrict-admin-routes"
+        metric_name                = "restrict-admin-${rule.key}"
       }
     }
   }
 
   # -----------------------------------------------------
-  # Country blocking
+  # COUNTRY BLOCKING
   # -----------------------------------------------------
   dynamic "rule" {
     for_each = var.blocked_countries
@@ -244,7 +248,8 @@ resource "aws_wafv2_ip_set" "admin" {
 resource "aws_cloudwatch_log_group" "waf_logs" {
   count = var.enable_logging ? 1 : 0
 
-  name              = "/waf/${var.name}"
+  # AWS WAF requires this prefix for its log groups.
+  name              = "aws-waf-logs-${var.name}"
   retention_in_days = 90
 
   tags = merge(var.tags, {
