@@ -1,77 +1,77 @@
+
 # =======================================================
-# DB Module v1 - Pyfleet
+# DATABASE MODULE - VARIABLES
 # =======================================================
 
-# -------------------------
-# Networking
-# -------------------------
 variable "vpc_id" {
-  description = "VPC ID where the DB lives"
+  description = "VPC ID where the database resources will be deployed"
   type        = string
 }
 
 variable "private_subnet_ids" {
-  description = "List of private subnet IDs for DB"
+  description = "Private database subnet IDs across Availability Zones"
   type        = list(string)
 }
 
 variable "app_security_group_ids" {
-  description = "Security Group ID of app (for DB access)"
+  description = "Security group IDs of the blue and green application ASGs"
   type        = list(string)
 }
 
-# -------------------------
-# DB Settings
-# -------------------------
+variable "bastion_security_group_id" {
+  description = "Shared security group ID of the bastion instances"
+  type        = string
+}
+
 variable "db_name" {
-  description = "Database name"
+  description = "Initial PostgreSQL database name"
   type        = string
   default     = "pyfleet"
 }
 
 variable "db_username" {
-  description = "Master username"
+  description = "Master username for the PostgreSQL database"
   type        = string
 }
 
 variable "db_password" {
-  description = "Master password"
+  description = "Master password for the PostgreSQL database"
   type        = string
   sensitive   = true
 }
 
 variable "db_instance_class" {
-  description = "RDS instance type"
+  description = "RDS instance class"
   type        = string
   default     = "db.t3.medium"
 }
 
 variable "db_allocated_storage" {
-  description = "Storage in GB"
+  description = "Allocated database storage in GB"
   type        = number
   default     = 20
 }
 
 variable "multi_az" {
-  description = "Enable multi-AZ for production resilience"
+  description = "Whether to enable Multi-AZ deployment for the primary database"
   type        = bool
   default     = true
 }
 
 variable "engine_version" {
-  description = "Postgres version"
+  description = "PostgreSQL engine version"
   type        = string
   default     = "15.15"
 }
 
 variable "replica_count" {
-  description = "Number of read replicas"
+  description = "Number of PostgreSQL read replicas"
   type        = number
   default     = 1
 }
 
 variable "tags" {
-  description = "Tags to apply"
+  description = "Tags to apply to database resources"
   type        = map(string)
   default     = {}
 }
