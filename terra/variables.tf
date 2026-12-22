@@ -39,7 +39,7 @@ variable "domain_name" {
 }
 
 variable "origin_domain_name" {
-  description = "Private application origin hostname pointing to ALB"
+  description = "Origin hostname used by CloudFront to connect to the ALB"
   type        = string
 }
 
