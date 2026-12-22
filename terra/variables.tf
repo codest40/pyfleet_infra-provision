@@ -158,4 +158,12 @@ variable "env" {
 }
 
 
+variable "origin_header_name" {
+  type    = string
+  default = "x-pyfleet-origin-verify"
+}
 
+variable "cloudfront_origin_secret" {
+  type      = string
+  sensitive = true
+}
