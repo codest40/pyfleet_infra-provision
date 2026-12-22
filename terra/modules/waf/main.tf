@@ -10,9 +10,6 @@
 
 locals {
   # Normalize paths so that both /admin and /admin/ work.
-  # Each configured path will match the exact path and its
-  # child paths, without matching unrelated paths such as
-  # /administrator.
   admin_path_roots = [
     for path in var.admin_paths : trimsuffix(path, "/")
   ]
@@ -47,8 +44,6 @@ resource "aws_wafv2_web_acl" "this" {
   # -----------------------------------------------------
   # Login rate limit
   # -----------------------------------------------------
-  # Note: This currently applies globally to requests
-  # inspected by this Web ACL, not only to /login.
   rule {
     name     = "LoginRateLimit"
     priority = 100
@@ -74,8 +69,6 @@ resource "aws_wafv2_web_acl" "this" {
   # -----------------------------------------------------
   # API rate limit
   # -----------------------------------------------------
-  # Note: This currently applies globally to requests
-  # inspected by this Web ACL, not only to API endpoints.
   rule {
     name     = "ApiRateLimit"
     priority = 200
@@ -108,7 +101,7 @@ resource "aws_wafv2_web_acl" "this" {
   # 1. Their URI matches an administrative path.
   # 2. Their source IP is NOT in the admin IP set.
   #
-  # This should be enabled on the CloudFront Web ACL,
+  # This is enabled on the CloudFront Web ACL,
   # where WAF sees the actual viewer/client IP.
   dynamic "rule" {
     for_each = (
