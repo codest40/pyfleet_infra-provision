@@ -5,15 +5,17 @@
 # - Path-specific rate limiting
 # - Admin route IP restriction
 # - Country blocking
+# - CloudFront origin-header validation
 # - Optional CloudWatch logging
 # =======================================================
 
 locals {
-  # Normalize paths so that /admin and /admin/
-  # are treated as the same administrative route.
-  admin_path_roots = [
+  # Normalize administrative paths so /admin and /admin/
+  # are treated as the same route.
+  # distinct() prevents duplicate rules.
+  admin_path_roots = distinct([
     for path in var.admin_paths : trimsuffix(path, "/")
-  ]
+  ])
 }
 
 resource "aws_wafv2_web_acl" "this" {
@@ -33,6 +35,7 @@ resource "aws_wafv2_web_acl" "this" {
   tags = var.tags
 
   lifecycle {
+    # Admin routes require an IP allowlist.
     precondition {
       condition = (
         length(var.admin_paths) == 0 ||
@@ -42,6 +45,7 @@ resource "aws_wafv2_web_acl" "this" {
       error_message = "admin_paths cannot be configured without at least one admin IP in admin_ip_allowlist."
     }
 
+    # Validate administrative paths.
     precondition {
       condition = alltrue([
         for path in var.admin_paths :
@@ -50,123 +54,155 @@ resource "aws_wafv2_web_acl" "this" {
 
       error_message = "Every admin path must be a valid non-root URI path beginning with '/'."
     }
+
+    # Origin-header validation is only for the regional ALB WAF.
+    precondition {
+      condition = (
+        !var.enable_origin_header_validation ||
+        (
+          var.scope == "REGIONAL" &&
+          trim(var.origin_header_name) != "" &&
+          trim(var.origin_header_value) != ""
+        )
+      )
+
+      error_message = "Origin-header validation requires REGIONAL scope and non-empty header name and value."
+    }
   }
 
   # -----------------------------------------------------
   # LOGIN RATE LIMIT
   # -----------------------------------------------------
-  # Counts requests to /login only.
-  # Requests to other application routes are excluded.
+  # CloudFront WAF only.
+  # Counts requests to /login exactly.
+  # Other application routes are excluded.
 
-  rule {
-    name     = "LoginRateLimit"
-    priority = 100
+  dynamic "rule" {
+    for_each = var.enable_rate_limiting ? [1] : []
 
-    action {
-      block {}
-    }
+    content {
+      name     = "LoginRateLimit"
+      priority = 100
 
-    statement {
-      rate_based_statement {
-        limit              = var.login_rate_limit
-        aggregate_key_type = "IP"
+      action {
+        block {}
+      }
 
-        scope_down_statement {
-          byte_match_statement {
-            search_string         = "/login"
-            positional_constraint = "EXACTLY"
+      statement {
+        rate_based_statement {
+          limit              = var.login_rate_limit
+          aggregate_key_type = "IP"
 
-            field_to_match {
-              uri_path {}
-            }
+          scope_down_statement {
+            byte_match_statement {
+              search_string         = "/login"
+              positional_constraint = "EXACTLY"
 
-            text_transformation {
-              priority = 0
-              type     = "NONE"
+              field_to_match {
+                uri_path {}
+              }
+
+              text_transformation {
+                priority = 0
+                type     = "NONE"
+              }
             }
           }
         }
       }
-    }
 
-    visibility_config {
-      cloudwatch_metrics_enabled = true
-      sampled_requests_enabled   = true
-      metric_name                = "login-rate-limit"
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        sampled_requests_enabled   = true
+        metric_name                = "login-rate-limit"
+      }
     }
   }
 
   # -----------------------------------------------------
   # API RATE LIMIT
   # -----------------------------------------------------
-  # Counts requests to /api and its child routes.
-  # Examples: /api, /api/users, /api/orders.
-  # Does not match unrelated paths such as /apiary.
+  # CloudFront WAF only.
+  # Counts /API and its child routes.
+  #
+  # Examples:
+  # /API
+  # /API/users
+  # /API/orders
+  #
+  # Does not match /APIary or /api because
+  # URI matching is case-sensitive.
 
-  rule {
-    name     = "ApiRateLimit"
-    priority = 200
+  dynamic "rule" {
+    for_each = var.enable_rate_limiting ? [1] : []
 
-    action {
-      block {}
-    }
+    content {
+      name     = "ApiRateLimit"
+      priority = 200
 
-    statement {
-      rate_based_statement {
-        limit              = var.api_rate_limit
-        aggregate_key_type = "IP"
+      action {
+        block {}
+      }
 
-        scope_down_statement {
-          or_statement {
+      statement {
+        rate_based_statement {
+          limit              = var.api_rate_limit
+          aggregate_key_type = "IP"
 
-            # Exact API root: /api
-            statement {
-              byte_match_statement {
-                search_string         = "/api"
-                positional_constraint = "EXACTLY"
+          scope_down_statement {
+            or_statement {
 
-                field_to_match {
-                  uri_path {}
-                }
+              # Exact API root: /API
+              statement {
+                byte_match_statement {
+                  search_string         = "/API"
+                  positional_constraint = "EXACTLY"
 
-                text_transformation {
-                  priority = 0
-                  type     = "NONE"
+                  field_to_match {
+                    uri_path {}
+                  }
+
+                  text_transformation {
+                    priority = 0
+                    type     = "NONE"
+                  }
                 }
               }
-            }
 
-            # API child routes: /api/users, /api/orders, etc.
-            statement {
-              byte_match_statement {
-                search_string         = "/api/"
-                positional_constraint = "STARTS_WITH"
+              # API child routes: /API/users, /API/orders
+              statement {
+                byte_match_statement {
+                  search_string         = "/API/"
+                  positional_constraint = "STARTS_WITH"
 
-                field_to_match {
-                  uri_path {}
-                }
+                  field_to_match {
+                    uri_path {}
+                  }
 
-                text_transformation {
-                  priority = 0
-                  type     = "NONE"
+                  text_transformation {
+                    priority = 0
+                    type     = "NONE"
+                  }
                 }
               }
             }
           }
         }
       }
-    }
 
-    visibility_config {
-      cloudwatch_metrics_enabled = true
-      sampled_requests_enabled   = true
-      metric_name                = "api-rate-limit"
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        sampled_requests_enabled   = true
+        metric_name                = "api-rate-limit"
+      }
     }
   }
 
   # -----------------------------------------------------
   # ADMIN ROUTE IP RESTRICTION
   # -----------------------------------------------------
+  # CloudFront WAF only.
+  #
   # One rule is created for each configured admin path.
   #
   # A request is blocked when:
@@ -174,12 +210,13 @@ resource "aws_wafv2_web_acl" "this" {
   #    or starts with that path followed by '/'.
   # 2. Its source IP is NOT in the admin IP set.
   #
-  # Configure this restriction on the CloudFront Web ACL
-  # to inspect viewer/client IP addresses.
+  # This allows trusted IPs to access administrative
+  # routes without granting them unrestricted access
+  # to other application routes.
 
   dynamic "rule" {
     for_each = (
-      length(var.admin_paths) > 0 &&
+      length(local.admin_path_roots) > 0 &&
       length(var.admin_ip_allowlist) > 0
     ) ? {
       for index, path in local.admin_path_roots :
@@ -237,8 +274,7 @@ resource "aws_wafv2_web_acl" "this" {
             }
           }
 
-          # Block when the source IP is not in the
-          # configured administrative IP set.
+          # Block when the source IP is not allowlisted.
           statement {
             not_statement {
               statement {
@@ -260,8 +296,67 @@ resource "aws_wafv2_web_acl" "this" {
   }
 
   # -----------------------------------------------------
+  # CLOUDFRONT ORIGIN HEADER VALIDATION
+  # -----------------------------------------------------
+  # Regional ALB WAF only.
+  #
+  # CloudFront sends a custom header with requests
+  # forwarded to the ALB.
+  #
+  # Requests are blocked if the expected header is
+  # missing or its value does not match.
+  #
+  # The header name and secret value are supplied
+  # through Terraform variables.
+
+  dynamic "rule" {
+    for_each = var.enable_origin_header_validation ? [1] : []
+
+    content {
+      name     = "ValidateCloudFrontOrigin"
+      priority = 100
+
+      action {
+        block {}
+      }
+
+      statement {
+        not_statement {
+          statement {
+            byte_match_statement {
+              search_string         = var.origin_header_value
+              positional_constraint = "EXACTLY"
+
+              field_to_match {
+                single_header {
+                  name = lower(var.origin_header_name)
+                }
+              }
+
+              text_transformation {
+                priority = 0
+                type     = "NONE"
+              }
+            }
+          }
+        }
+      }
+
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        sampled_requests_enabled   = true
+        metric_name                = "validate-cloudfront-origin"
+      }
+    }
+  }
+
+  # -----------------------------------------------------
   # COUNTRY BLOCKING
   # -----------------------------------------------------
+  # CloudFront WAF only in the current architecture.
+  #
+  # Requests originating from configured countries
+  # are blocked.
 
   dynamic "rule" {
     for_each = var.blocked_countries
