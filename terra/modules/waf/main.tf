@@ -11,8 +11,6 @@
 
 locals {
   # Normalize administrative paths so /admin and /admin/
-  # are treated as the same route.
-  # distinct() prevents duplicate rules.
   admin_path_roots = distinct([
     for path in var.admin_paths : trimsuffix(path, "/")
   ])
@@ -61,8 +59,8 @@ resource "aws_wafv2_web_acl" "this" {
         !var.enable_origin_header_validation ||
         (
           var.scope == "REGIONAL" &&
-          trim(var.origin_header_name) != "" &&
-          trim(var.origin_header_value) != ""
+          trimspace(var.origin_header_name) != "" &&
+          trimspace(var.origin_header_value) != ""
         )
       )
 
@@ -75,7 +73,6 @@ resource "aws_wafv2_web_acl" "this" {
   # -----------------------------------------------------
   # CloudFront WAF only.
   # Counts requests to /login exactly.
-  # Other application routes are excluded.
 
   dynamic "rule" {
     for_each = var.enable_rate_limiting ? [1] : []
@@ -123,7 +120,7 @@ resource "aws_wafv2_web_acl" "this" {
   # API RATE LIMIT
   # -----------------------------------------------------
   # CloudFront WAF only.
-  # Counts /API and its child routes.
+  # Counts /api and its child routes.
 
   dynamic "rule" {
     for_each = var.enable_rate_limiting ? [1] : []
@@ -159,7 +156,7 @@ resource "aws_wafv2_web_acl" "this" {
                 }
               }
 
-              # API child ruoutes
+              # API child routes, e.g. /api/users
               statement {
                 byte_match_statement {
                   search_string         = "/api/"
@@ -193,16 +190,8 @@ resource "aws_wafv2_web_acl" "this" {
   # -----------------------------------------------------
   # CloudFront WAF only.
   #
-  # One rule is created for each configured admin path.
-  #
-  # A request is blocked when:
-  # 1. Its URI matches the configured path exactly
-  #    or starts with that path followed by '/'.
-  # 2. Its source IP is NOT in the admin IP set.
-  #
-  # This allows trusted IPs to access administrative
-  # routes without granting them unrestricted access
-  # to other application routes.
+  # Blocks requests to configured admin paths when
+  # the source IP is not in the admin IP set.
 
   dynamic "rule" {
     for_each = (
@@ -290,14 +279,8 @@ resource "aws_wafv2_web_acl" "this" {
   # -----------------------------------------------------
   # Regional ALB WAF only.
   #
-  # CloudFront sends a custom header with requests
-  # forwarded to the ALB.
-  #
-  # Requests are blocked if the expected header is
-  # missing or its value does not match.
-  #
-  # The header name and secret value are supplied
-  # through Terraform variables.
+  # Blocks requests when the expected custom header
+  # is missing or its value does not match.
 
   dynamic "rule" {
     for_each = var.enable_origin_header_validation ? [1] : []
@@ -344,9 +327,6 @@ resource "aws_wafv2_web_acl" "this" {
   # COUNTRY BLOCKING
   # -----------------------------------------------------
   # CloudFront WAF only in the current architecture.
-  #
-  # Requests originating from configured countries
-  # are blocked.
 
   dynamic "rule" {
     for_each = var.blocked_countries
@@ -388,7 +368,6 @@ resource "aws_wafv2_ip_set" "admin" {
 
   tags = var.tags
 }
-
 
 # =======================================================
 # CLOUDWATCH LOGGING
