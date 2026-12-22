@@ -230,13 +230,16 @@ module "db" {
 # DNS AUTOMATION MODULE
 # =========================
 module "dns_auto" {
-  source            = "./modules/dns-auto"
-  duckdns_token     = var.duckdns_token
-  duckdns_domain    = var.duckdns_domain
-  cloudfront_domain = module.cloudfront.distribution_domain_name
-  cloudfront_zone   = module.cloudfront.distribution_id
+  source = "./modules/dns-auto"
 
-  # ALB args optional
+  route53_zone_id = var.route53_zone_id
+
+  domain_name        = var.domain_name
+  origin_domain_name = var.origin_domain_name
+
+  cloudfront_domain = module.cloudfront.distribution_domain_name
+  cloudfront_zone   = module.cloudfront.distribution_hosted_zone_id
+
   alb_dns_name = module.alb.alb_dns_name
   alb_zone_id  = module.alb.alb_zone_id
 }
