@@ -164,3 +164,9 @@ variable "cloudfront_origin_secret" {
   type      = string
   sensitive = true
 }
+
+variable "admin_ip_allowlist" {
+  description = "IPv4 CIDR ranges allowed to access administrative paths"
+  type        = list(string)
+  default     = []
+}
