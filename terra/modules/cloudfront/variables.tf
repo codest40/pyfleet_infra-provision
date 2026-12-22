@@ -52,6 +52,16 @@ variable "origin_header_value" {
   sensitive   = true
 }
 
+variable "domain_name" {
+  description = "Custom application hostname served by CloudFront"
+  type        = string
+}
+
+variable "origin_domain_name" {
+  description = "DNS hostname of the ALB origin"
+  type        = string
+}
+
 variable "tags" {
   description = "Common tags"
   type        = map(string)
