@@ -1,5 +1,5 @@
 # =======================================================
-# ASG Module v2 - Outputs
+# ASG Module - Outputs
 # =======================================================
 # - Exposes ASG identity
 # - Exposes scaling policies
