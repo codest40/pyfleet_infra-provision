@@ -2,11 +2,12 @@
 # =======================================================
 # BASTION MODULE - PYFLEET
 # =======================================================
-# - Single administrative EC2 instance
-# - Deployed in a public bastion subnet
+# - Two administrative EC2 instances
+# - One deployed in each public bastion subnet
 # - SSH access restricted to trusted public IP
 # - Provides administrative access to private app instances
 #   and private RDS database
+# - Identical configuration across both Availability Zones
 # =======================================================
 
 
@@ -15,7 +16,7 @@
 # -------------------------
 resource "aws_security_group" "bastion" {
   name        = "bastion-sg"
-  description = "Security group for Pyfleet bastion host"
+  description = "Security group for Pyfleet bastion hosts"
   vpc_id      = var.vpc_id
 
   # SSH access from trusted public IP only
@@ -46,15 +47,17 @@ resource "aws_security_group" "bastion" {
 
 
 # -------------------------
-# BASTION EC2 INSTANCE
+# BASTION EC2 INSTANCES
 # -------------------------
 resource "aws_instance" "bastion" {
+  count = length(var.public_subnet_ids)
+
   ami           = var.ami
   instance_type = var.instance_type
   key_name      = var.key_name
 
-  # Deploy one bastion in the first public bastion subnet
-  subnet_id = var.public_subnet_ids[0]
+  # Deploy one bastion in each public bastion subnet
+  subnet_id = var.public_subnet_ids[count.index]
 
   vpc_security_group_ids = [
     aws_security_group.bastion.id
@@ -69,7 +72,7 @@ resource "aws_instance" "bastion" {
   }
 
   tags = {
-    Name    = "pyfleet-bastion"
+    Name    = "pyfleet-bastion-${count.index + 1}"
     Project = "pyfleet"
     Env     = "dev"
     Owner   = "DevOps"
