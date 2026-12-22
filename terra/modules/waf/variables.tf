@@ -42,6 +42,11 @@ variable "enable_logging" {
   default     = true
 }
 
+variable "admin_paths" {
+  type        = list(string)
+  description = "Administrative URI path prefixes restricted to trusted IP addresses"
+  default     = []
+}
 
 variable "tags" {
   type        = map(string)
