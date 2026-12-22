@@ -132,10 +132,6 @@ variable "tags" {
   }
 }
 
-variable "us_east_1_cert_arn" {
-  description = "ACM certificate ARN for CloudFront (must be in us-east-1)"
-  type        = string
-}
 
 variable "app_ami" {
   description = "AMI ID for app servers in ASG"
