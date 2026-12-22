@@ -212,22 +212,34 @@ module "bastion" {
 # =========================
 # DB MODUlE
 # =========================
+
 module "db" {
-  source             = "./modules/db"
-  vpc_id             = module.network.vpc_id
+  source = "./modules/db"
+
+  vpc_id = module.network.vpc_id
+
   private_subnet_ids = module.network.private_db_subnets
+
   app_security_group_ids = [
     module.asg_blue.asg_sg_id,
     module.asg_green.asg_sg_id
   ]
 
-  db_name           = var.db_name
-  db_username       = var.db_username
-  db_password       = var.db_password
+  bastion_security_group_id = module.bastion.bastion_sg_id
+
+  db_name     = var.db_name
+  db_username = var.db_username
+  db_password = var.db_password
+
   db_instance_class = "db.t3.medium"
-  multi_az          = true
-  replica_count     = 1
-  tags              = { Env = "prod", Project = "pyfleet" }
+
+  multi_az     = true
+  replica_count = 1
+
+  tags = {
+    Env     = var.env
+    Project = "pyfleet"
+  }
 }
 
 
