@@ -30,7 +30,6 @@ module "network" {
     }
   ]
 
-  enable_nat = true
   tags = {
     Project = var.project_name
     Env     = "dev"
