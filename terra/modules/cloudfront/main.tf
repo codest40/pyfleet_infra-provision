@@ -155,6 +155,8 @@ resource "aws_cloudfront_distribution" "this" {
   is_ipv6_enabled = true
   comment         = var.name
 
+  aliases = [var.domain_name]
+
   # -----------------------------------------------------
   # ALB ORIGIN
   # -----------------------------------------------------
