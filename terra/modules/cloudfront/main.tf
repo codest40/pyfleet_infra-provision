@@ -161,7 +161,7 @@ resource "aws_cloudfront_distribution" "this" {
   # ALB ORIGIN
   # -----------------------------------------------------
   origin {
-    domain_name = var.alb_dns_name
+    domain_name = var.origin_domain_name
     origin_id   = "alb-origin"
 
     # Secret header sent by CloudFront to the ALB.
