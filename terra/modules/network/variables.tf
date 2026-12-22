@@ -24,14 +24,6 @@ variable "azs" {
   }))
 }
 
-# -------------------------
-# NAT Gateways
-# -------------------------
-variable "enable_nat" {
-  description = "Enable NAT Gateways for private subnets"
-  type        = bool
-  default     = true
-}
 
 # -------------------------
 # Tags
