@@ -2,15 +2,15 @@
 # =======================================================
 # WAF MODULE - PYFLEET
 # - Supports ALB (REGIONAL) & CloudFront (CLOUDFRONT)
-# - Rate limiting
+# - Path-specific rate limiting
 # - Admin route IP restriction
 # - Country blocking
 # - Optional CloudWatch logging
 # =======================================================
 
 locals {
-  # Normalize paths so that /admin and /admin/ are
-  # treated as the same administrative route.
+  # Normalize paths so that /admin and /admin/
+  # are treated as the same administrative route.
   admin_path_roots = [
     for path in var.admin_paths : trimsuffix(path, "/")
   ]
@@ -55,6 +55,9 @@ resource "aws_wafv2_web_acl" "this" {
   # -----------------------------------------------------
   # LOGIN RATE LIMIT
   # -----------------------------------------------------
+  # Counts requests to /login only.
+  # Requests to other application routes are excluded.
+
   rule {
     name     = "LoginRateLimit"
     priority = 100
@@ -67,6 +70,22 @@ resource "aws_wafv2_web_acl" "this" {
       rate_based_statement {
         limit              = var.login_rate_limit
         aggregate_key_type = "IP"
+
+        scope_down_statement {
+          byte_match_statement {
+            search_string         = "/login"
+            positional_constraint = "EXACTLY"
+
+            field_to_match {
+              uri_path {}
+            }
+
+            text_transformation {
+              priority = 0
+              type     = "NONE"
+            }
+          }
+        }
       }
     }
 
@@ -80,6 +99,10 @@ resource "aws_wafv2_web_acl" "this" {
   # -----------------------------------------------------
   # API RATE LIMIT
   # -----------------------------------------------------
+  # Counts requests to /api and its child routes.
+  # Examples: /api, /api/users, /api/orders.
+  # Does not match unrelated paths such as /apiary.
+
   rule {
     name     = "ApiRateLimit"
     priority = 200
@@ -92,6 +115,45 @@ resource "aws_wafv2_web_acl" "this" {
       rate_based_statement {
         limit              = var.api_rate_limit
         aggregate_key_type = "IP"
+
+        scope_down_statement {
+          or_statement {
+
+            # Exact API root: /api
+            statement {
+              byte_match_statement {
+                search_string         = "/api"
+                positional_constraint = "EXACTLY"
+
+                field_to_match {
+                  uri_path {}
+                }
+
+                text_transformation {
+                  priority = 0
+                  type     = "NONE"
+                }
+              }
+            }
+
+            # API child routes: /api/users, /api/orders, etc.
+            statement {
+              byte_match_statement {
+                search_string         = "/api/"
+                positional_constraint = "STARTS_WITH"
+
+                field_to_match {
+                  uri_path {}
+                }
+
+                text_transformation {
+                  priority = 0
+                  type     = "NONE"
+                }
+              }
+            }
+          }
+        }
       }
     }
 
@@ -112,8 +174,8 @@ resource "aws_wafv2_web_acl" "this" {
   #    or starts with that path followed by '/'.
   # 2. Its source IP is NOT in the admin IP set.
   #
-  # This restriction should be configured on the
-  # CloudFront Web ACL to inspect viewer/client IPs.
+  # Configure this restriction on the CloudFront Web ACL
+  # to inspect viewer/client IP addresses.
 
   dynamic "rule" {
     for_each = (
@@ -200,6 +262,7 @@ resource "aws_wafv2_web_acl" "this" {
   # -----------------------------------------------------
   # COUNTRY BLOCKING
   # -----------------------------------------------------
+
   dynamic "rule" {
     for_each = var.blocked_countries
 
