@@ -165,7 +165,7 @@ module "asg_blue" {
   ami                       = var.app_ami
   instance_type             = var.instance_type
   key_name                  = var.key
-  security_group_ids        = [module.alb.alb_sg_id]
+  alb_security_group_id     = module.alb.alb_sg_id
   bastion_sg_id             = module.bastion.bastion_sg_id
   alb_target_group_arn      = module.alb.web_tg_blue_arn
   ecr_repo_url              = module.ecr.repo_url
