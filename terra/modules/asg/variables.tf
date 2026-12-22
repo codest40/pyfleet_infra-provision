@@ -17,9 +17,9 @@ variable "subnet_ids" {
   type        = list(string)
 }
 
-variable "security_group_ids" {
-  description = "List of security group IDs attached to EC2 instances"
-  type        = list(string)
+variable "alb_security_group_id" {
+  description = "Security group ID of the ALB"
+  type        = string
 }
 
 # -------------------------
