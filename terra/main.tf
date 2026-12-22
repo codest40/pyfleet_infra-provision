@@ -68,36 +68,56 @@ module "alb" {
   tags            = var.tags
 }
 
-# -------------------------
-# WAF MODULES
-# -------------------------
-# WAF Regional (ALB)
-module "waf_alb" {
-  source             = "./modules/waf"
-  name               = "pyfleet-alb-waf"
-  scope              = "REGIONAL"
-  login_rate_limit   = 10
-  api_rate_limit     = 200
-  admin_ip_allowlist = []
-  admin_paths        = []
-  blocked_countries  = []
-  enable_logging     = false
-  tags               = var.tags
+
+# -------------------------------------------------------
+# CLOUDFRONT WAF
+# -------------------------------------------------------
+
+module "waf_cf" {
+  source = "./modules/waf"
+
+  name  = "pyfleet-cf-waf"
+  scope = "CLOUDFRONT"
+
+  # Viewer-facing protection
+  enable_rate_limiting = true
+  login_rate_limit     = 10
+  api_rate_limit       = 200
+
+  admin_ip_allowlist = var.admin_ip_allowlist
+  admin_paths        = ["/admin", "/dashboard"]
+
+  blocked_countries = ["CR", "BR"]
+  enable_origin_header_validation = false
+  enable_logging = true
+  tags           = var.tags
 }
 
-# WAF Edge (CloudFront)
-module "waf_cf" {
-  source             = "./modules/waf"
-  name               = "pyfleet-cf-waf"
-  scope              = "CLOUDFRONT"
-  login_rate_limit   = 10
-  api_rate_limit     = 200
-  admin_ip_allowlist = ["203.0.113.10/32"]
-  admin_paths        = ["/admin", "/dashboard"]
-  blocked_countries  = ["CR", "BR"]
-  enable_logging     = true
-  tags               = var.tags
+# -------------------------------------------------------
+# REGIONAL ALB WAF
+# -------------------------------------------------------
+
+module "waf_alb" {
+  source = "./modules/waf"
+
+  name  = "pyfleet-alb-waf"
+  scope = "REGIONAL"
+
+  # No duplicate viewer-facing rules.
+  enable_rate_limiting = false
+  admin_ip_allowlist   = []
+  admin_paths          = []
+  blocked_countries    = []
+
+  # Validate requests arriving from CloudFront.
+  enable_origin_header_validation = true
+  origin_header_name              = var.origin_header_name
+  origin_header_value             = var.cloudfront_origin_secret
+
+  enable_logging = true
+  tags           = var.tags
 }
+
 
 # -------------------------
 # CLOUD FRONT MODULE
