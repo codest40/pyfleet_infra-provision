@@ -41,6 +41,17 @@ variable "enable_logging" {
   default     = true
 }
 
+variable "origin_header_name" {
+  description = "Custom header name sent by CloudFront to the ALB"
+  type        = string
+}
+
+variable "origin_header_value" {
+  description = "Secret value used to validate CloudFront origin requests"
+  type        = string
+  sensitive   = true
+}
+
 variable "tags" {
   description = "Common tags"
   type        = map(string)
