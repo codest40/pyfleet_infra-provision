@@ -48,6 +48,32 @@ variable "admin_paths" {
   default     = []
 }
 
+
+variable "enable_rate_limiting" {
+  type        = bool
+  description = "Enable login and API rate limiting"
+  default     = true
+}
+
+variable "enable_origin_header_validation" {
+  type        = bool
+  description = "Enable CloudFront origin-header validation on the regional WAF"
+  default     = false
+}
+
+variable "origin_header_name" {
+  type        = string
+  description = "Custom header name sent by CloudFront to the ALB"
+  default     = ""
+}
+
+variable "origin_header_value" {
+  type        = string
+  description = "Secret custom header value used to verify CloudFront origin requests"
+  default     = ""
+  sensitive   = true
+}
+
 variable "tags" {
   type        = map(string)
   description = "Tags for all WAF resources"
