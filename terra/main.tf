@@ -78,7 +78,7 @@ module "waf_alb" {
   scope              = "REGIONAL"
   login_rate_limit   = 10
   api_rate_limit     = 200
-  admin_ip_allowlist = ["203.0.113.10/32"]
+  admin_ip_allowlist = []
   admin_paths        = []
   blocked_countries  = ["CR", "US"]
   enable_logging     = false
