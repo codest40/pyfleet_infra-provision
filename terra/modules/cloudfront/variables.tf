@@ -7,10 +7,6 @@ variable "name" {
   type        = string
 }
 
-variable "alb_dns_name" {
-  description = "ALB DNS name used as CloudFront origin"
-  type        = string
-}
 
 variable "certificate_arn" {
   description = "ACM certificate ARN (us-east-1)"
