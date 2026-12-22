@@ -124,14 +124,6 @@ resource "aws_wafv2_web_acl" "this" {
   # -----------------------------------------------------
   # CloudFront WAF only.
   # Counts /API and its child routes.
-  #
-  # Examples:
-  # /API
-  # /API/users
-  # /API/orders
-  #
-  # Does not match /APIary or /api because
-  # URI matching is case-sensitive.
 
   dynamic "rule" {
     for_each = var.enable_rate_limiting ? [1] : []
@@ -151,11 +143,9 @@ resource "aws_wafv2_web_acl" "this" {
 
           scope_down_statement {
             or_statement {
-
-              # Exact API root: /API
               statement {
                 byte_match_statement {
-                  search_string         = "/API"
+                  search_string         = "/api"
                   positional_constraint = "EXACTLY"
 
                   field_to_match {
@@ -169,10 +159,10 @@ resource "aws_wafv2_web_acl" "this" {
                 }
               }
 
-              # API child routes: /API/users, /API/orders
+              # API child ruoutes
               statement {
                 byte_match_statement {
-                  search_string         = "/API/"
+                  search_string         = "/api/"
                   positional_constraint = "STARTS_WITH"
 
                   field_to_match {
