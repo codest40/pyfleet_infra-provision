@@ -1,5 +1,5 @@
 # =======================================================
-# WAF MODULE VARIABLES v3 - PYFLEET
+# WAF MODULE VARIABLES - PYFLEET
 # =======================================================
 
 variable "name" {
