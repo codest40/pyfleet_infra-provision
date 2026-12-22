@@ -1,5 +1,5 @@
 # =======================================================
-# WAF MODULE v4 - PYFLEET
+# WAF MODULE - PYFLEET
 # - Supports ALB (REGIONAL) & CloudFront (CLOUDFRONT)
 # - Rate limiting
 # - Admin IP allowlist
