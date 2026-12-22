@@ -1,21 +1,20 @@
-
-# =======================================================
-# ACM MODULE VARIABLES - PYFLEET
-# =======================================================
-
-# Domain name for the certificate
 variable "domain_name" {
-  description = "Domain name for SSL certificate"
+  description = "Application hostname used by CloudFront"
   type        = string
 }
 
-# tags to attach to ACM certificates
+variable "origin_domain_name" {
+  description = "Origin hostname used by CloudFront to reach the ALB"
+  type        = string
+}
+
+variable "route53_zone_id" {
+  description = "Existing Route 53 hosted zone ID"
+  type        = string
+}
+
 variable "tags" {
-  description = "Map of tags to attach to ACM certificates"
+  description = "Common resource tags"
   type        = map(string)
-  default = {
-    Project = "pyfleet"
-    Owner   = "DevOps"
-    Env     = "dev"
-  }
+  default     = {}
 }
