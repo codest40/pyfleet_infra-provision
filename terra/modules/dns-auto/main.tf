@@ -1,45 +1,62 @@
-# -------------------------
-# DuckDNS updater
-# -------------------------
-# NOTE:
-# DuckDNS does not have an official Terraform provider, used a null_resource with local-exec for learning purposes.
+# =======================================================
+# ROUTE 53 DNS
+# =======================================================
 
-# -------------------------
+# -------------------------------------------------------
+# APPLICATION DOMAIN -> CLOUDFRONT
+# -------------------------------------------------------
 
-# -------------------------
-# Locals
-# -------------------------
-locals {
-  dns_target_name = coalesce(var.cloudfront_domain, var.alb_dns_name)
-  dns_zone_id     = coalesce(var.cloudfront_zone, var.alb_zone_id)
-}
-
-# -------------------------
-# DuckDNS updater
-# -------------------------
-resource "null_resource" "duckdns_update" {
-  triggers = {
-    dns_target = local.dns_target_name
-  }
-
-  provisioner "local-exec" {
-    command = <<EOT
-curl -s "https://www.duckdns.org/update?domains=${var.duckdns_domain}&token=${var.duckdns_token}&ip="
-EOT
-  }
-}
-
-# -------------------------
-# Route53 record
-# -------------------------
-resource "aws_route53_record" "dns_record" {
-  zone_id = local.dns_zone_id
-  name    = var.duckdns_domain
+resource "aws_route53_record" "cloudfront_a" {
+  zone_id = var.route53_zone_id
+  name    = var.domain_name
   type    = "A"
 
   alias {
-    name                   = local.dns_target_name
-    zone_id                = local.dns_zone_id
+    name                   = var.cloudfront_domain
+    zone_id                = var.cloudfront_zone
+    evaluate_target_health = false
+  }
+}
+
+# IPv6 support for CloudFront
+resource "aws_route53_record" "cloudfront_aaaa" {
+  zone_id = var.route53_zone_id
+  name    = var.domain_name
+  type    = "AAAA"
+
+  alias {
+    name                   = var.cloudfront_domain
+    zone_id                = var.cloudfront_zone
+    evaluate_target_health = false
+  }
+}
+
+# -------------------------------------------------------
+# ORIGIN DOMAIN -> ALB
+# -------------------------------------------------------
+
+resource "aws_route53_record" "origin" {
+  zone_id = var.route53_zone_id
+  name    = var.origin_domain_name
+  type    = "A"
+
+  alias {
+    name                   = var.alb_dns_name
+    zone_id                = var.alb_zone_id
     evaluate_target_health = true
   }
+}
+
+# =======================================================
+# OUTPUTS
+# =======================================================
+
+output "application_fqdn" {
+  description = "Application hostname pointing to CloudFront"
+  value       = aws_route53_record.cloudfront_a.fqdn
+}
+
+output "origin_fqdn" {
+  description = "Origin hostname pointing to ALB"
+  value       = aws_route53_record.origin.fqdn
 }
