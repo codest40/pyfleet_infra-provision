@@ -128,8 +128,12 @@ module "cloudfront" {
   alb_dns_name    = module.alb.alb_dns_name
   certificate_arn = module.acm.cloudfront_cert_arn
   web_acl_arn     = module.waf_cf.web_acl_arn
-  enable_logging  = true
-  tags            = var.tags
+
+  origin_header_name  = var.origin_header_name
+  origin_header_value = var.cloudfront_origin_secret
+
+  enable_logging = true
+  tags           = var.tags
 }
 
 # -------------------------
