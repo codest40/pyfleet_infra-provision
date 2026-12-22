@@ -1,5 +1,5 @@
 # =======================================================
-# ASG Module v2 - pyfleet
+# ASG Module
 # =======================================================
 # - Launch Template with IAM, SGs, and ECR Docker setup
 # - Auto Scaling Group in private subnets
