@@ -1,20 +1,155 @@
+
+# =======================================================
+# CLOUDFRONT
+# =======================================================
+
+
+data "aws_caller_identity" "current" {}
+
 # -------------------------------------------------------
 # CLOUDWATCH LOG GROUP
 # -------------------------------------------------------
 resource "aws_cloudwatch_log_group" "cf_logs" {
   count = var.enable_logging ? 1 : 0
 
-  name              = "/aws/cloudfront/${var.name}"
+  region            = "us-east-1"
+  name              = "cloudfront-${var.name}"
   retention_in_days = 90
 
   tags = merge(var.tags, {
-    Purpose = "CloudFront logs"
+    Purpose = "CloudFront Access Logs"
   })
 }
 
 # -------------------------------------------------------
-# CLOUDFRONT DISTRIBUTION
+# CLOUDWATCH LOG RESOURCE POLICY
 # -------------------------------------------------------
+# Allows the AWS log delivery service to create log
+# streams and publish CloudFront access log events.
+resource "aws_cloudwatch_log_resource_policy" "cf_logs" {
+  count = var.enable_logging ? 1 : 0
+
+  region      = "us-east-1"
+  resource_arn = aws_cloudwatch_log_group.cf_logs[0].arn
+
+  policy_document = jsonencode({
+    Version = "2012-10-17"
+
+    Statement = [
+      {
+        Sid    = "AllowCloudFrontLogDelivery"
+        Effect = "Allow"
+
+        Principal = {
+          Service = "delivery.logs.amazonaws.com"
+        }
+
+        Action = [
+          "logs:CreateLogStream",
+          "logs:PutLogEvents"
+        ]
+
+        Resource = [
+          "${aws_cloudwatch_log_group.cf_logs[0].arn}:*"
+        ]
+
+        Condition = {
+          StringEquals = {
+            "aws:SourceAccount" = data.aws_caller_identity.current.account_id
+          }
+
+          ArnLike = {
+            "aws:SourceArn" = "arn:aws:logs:us-east-1:${data.aws_caller_identity.current.account_id}:*"
+          }
+        }
+      }
+    ]
+  })
+}
+
+# -------------------------------------------------------
+# CLOUDFRONT LOG DELIVERY SOURCE
+# -------------------------------------------------------
+# Registers the CloudFront distribution as the source
+# of ACCESS_LOGS.
+resource "aws_cloudwatch_log_delivery_source" "cf_logs" {
+  count = var.enable_logging ? 1 : 0
+
+  region       = "us-east-1"
+  name         = "cloudfront-${var.name}"
+  log_type     = "ACCESS_LOGS"
+  resource_arn = aws_cloudfront_distribution.this.arn
+
+  tags = var.tags
+}
+
+# -------------------------------------------------------
+# CLOUDWATCH LOG DELIVERY DESTINATION
+# -------------------------------------------------------
+# Defines the CloudWatch log group as the destination
+# for CloudFront access logs.
+resource "aws_cloudwatch_log_delivery_destination" "cf_logs" {
+  count = var.enable_logging ? 1 : 0
+
+  region        = "us-east-1"
+  name          = "cloudfront-${var.name}-destination"
+  output_format = "json"
+
+  delivery_destination_configuration {
+    destination_resource_arn = aws_cloudwatch_log_group.cf_logs[0].arn
+  }
+
+  tags = var.tags
+}
+
+# -------------------------------------------------------
+# CLOUDWATCH LOG DELIVERY
+# -------------------------------------------------------
+# Connects the CloudFront source to the CloudWatch
+# Logs destination.
+resource "aws_cloudwatch_log_delivery" "cf_logs" {
+  count = var.enable_logging ? 1 : 0
+
+  region = "us-east-1"
+
+  delivery_source_name = (
+    aws_cloudwatch_log_delivery_source.cf_logs[0].name
+  )
+
+  delivery_destination_arn = (
+    aws_cloudwatch_log_delivery_destination.cf_logs[0].arn
+  )
+
+  # Selected CloudFront access log fields.
+  # Sensitive cookie and query-string values are excluded.
+  record_fields = [
+    "date",
+    "time",
+    "x-edge-location",
+    "sc-bytes",
+    "c-ip",
+    "cs-method",
+    "cs(Host)",
+    "cs-uri-stem",
+    "sc-status",
+    "x-edge-result-type",
+    "x-edge-request-id",
+    "cs-protocol",
+    "time-taken",
+    "time-to-first-byte",
+    "c-country"
+  ]
+
+  depends_on = [
+    aws_cloudwatch_log_resource_policy.cf_logs
+  ]
+}
+
+
+# =======================================================
+# CLOUDFRONT DISTRIBUTION
+# =======================================================
+
 resource "aws_cloudfront_distribution" "this" {
   enabled         = true
   is_ipv6_enabled = true
