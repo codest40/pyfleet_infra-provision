@@ -1,19 +1,24 @@
+
+# =======================================================
+# DATABASE MODULE - OUTPUTS
+# =======================================================
+
 output "primary_db_endpoint" {
-  description = "Primary DB endpoint"
+  description = "Endpoint of the primary PostgreSQL database"
   value       = aws_db_instance.primary.endpoint
 }
 
 output "primary_db_port" {
-  description = "Primary DB port"
+  description = "Port of the primary PostgreSQL database"
   value       = aws_db_instance.primary.port
 }
 
 output "replica_endpoints" {
-  description = "List of read replica endpoints"
+  description = "Endpoints of the PostgreSQL read replicas"
   value       = [for r in aws_db_instance.replicas : r.endpoint]
 }
 
 output "db_security_group_id" {
-  description = "DB Security Group ID"
+  description = "Security group ID of the database"
   value       = aws_security_group.db_sg.id
 }
