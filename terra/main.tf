@@ -49,7 +49,6 @@ module "network" {
 module "ecr" {
   source    = "./modules/ecr"
   repo_name = "pyfleet-ecr"
-  region    = var.region
 }
 
 # -------------------------

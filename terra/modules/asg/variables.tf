@@ -179,11 +179,3 @@ variable "bastion_sg_id" {
   type        = string
 }
 
-# -------------------------
-# DB SG
-# -------------------------
-variable "db_security_group_id" {
-  description = "DB security group ID to allow outbound traffic"
-  type        = string
-  default     = ""
-}

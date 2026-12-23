@@ -29,7 +29,7 @@ resource "aws_cloudwatch_log_group" "cf_logs" {
 resource "aws_cloudwatch_log_resource_policy" "cf_logs" {
   count = var.enable_logging ? 1 : 0
 
-  region      = "us-east-1"
+  region       = "us-east-1"
   resource_arn = aws_cloudwatch_log_group.cf_logs[0].arn
 
   policy_document = jsonencode({
@@ -211,8 +211,8 @@ resource "aws_cloudfront_distribution" "this" {
   # VIEWER CERTIFICATE
   # -----------------------------------------------------
   viewer_certificate {
-    acm_certificate_arn       = var.certificate_arn
-    ssl_support_method        = "sni-only"
+    acm_certificate_arn      = var.certificate_arn
+    ssl_support_method       = "sni-only"
     minimum_protocol_version = "TLSv1.2_2021"
   }
 

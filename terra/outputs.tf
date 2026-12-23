@@ -125,11 +125,3 @@ output "iam_instance_profile" {
   value       = module.iam.instance_profile_name
 }
 
-# -------------------------
-# HTTPS Service URL
-# -------------------------
-output "https_url" {
-  description = "HTTPS URL of the service via DuckDNS / domain"
-  value       = "https://${var.duckdns_domain}"
-  sensitive   = true
-}

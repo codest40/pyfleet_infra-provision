@@ -5,9 +5,4 @@ variable "repo_name" {
   default     = "ecr-pyfleet"
 }
 
-variable "region" {
-  type        = string
-  description = "AWS region"
-  default     = "us-east-1"
-}
 

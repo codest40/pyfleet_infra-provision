@@ -18,35 +18,39 @@ variable "tags" {
   type        = map(string)
 }
 
+
 # =========================
 # ALB INPUTS
 # =========================
 
 variable "alb_name" {
-  description = "Name of the Application Load Balancer"
+  description = "Full CloudWatch dimension value of the Application Load Balancer"
   type        = string
 }
 
+
 # =========================
-# TARGET GROUP INPUTS (BLUE/GREEN)
+# TARGET GROUP INPUTS
 # =========================
 
 variable "target_groups" {
-  description = "Map of target groups to monitor (blue/green)"
+  description = "Target groups to monitor, keyed by deployment color"
   type = map(object({
     arn  = string
     name = string
   }))
 }
 
+
 # =========================
 # ASG INPUTS
 # =========================
 
 variable "asg_name" {
-  description = "Name of the active Auto Scaling Group"
+  description = "Name of the currently active Auto Scaling Group"
   type        = string
 }
+
 
 # =========================
 # ALERTING
@@ -58,34 +62,29 @@ variable "enable_alerts" {
   default     = true
 }
 
-variable "sns_topic_arn" {
-  description = "SNS topic ARN for alarm notifications"
-  type        = string
-  default     = null
-}
-
 variable "alert_email" {
-  description = "Email address to receive monitoring alerts"
+  description = "Email address to receive application monitoring alerts"
   type        = string
 }
 
 variable "alb_5xx_threshold" {
-  description = "ALB 5XX error threshold per minute"
+  description = "Number of ALB-generated 5XX errors that triggers an alarm per evaluation period"
   type        = number
   default     = 5
 }
 
 variable "unhealthy_host_threshold" {
-  description = "Number of unhealthy targets that triggers alarm"
+  description = "Average unhealthy target count that triggers an alarm"
   type        = number
   default     = 1
 }
+
 
 # =========================
 # DASHBOARD
 # =========================
 
 variable "dashboard_name" {
-  description = "CloudWatch dashboard name"
+  description = "Name of the CloudWatch service dashboard"
   type        = string
 }

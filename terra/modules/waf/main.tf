@@ -197,7 +197,7 @@ resource "aws_wafv2_web_acl" "this" {
     for_each = (
       length(local.admin_path_roots) > 0 &&
       length(var.admin_ip_allowlist) > 0
-    ) ? {
+      ) ? {
       for index, path in local.admin_path_roots :
       tostring(index) => path
     } : {}

@@ -1,0 +1,89 @@
+# =======================================================
+# GENERAL / REGION
+# =======================================================
+
+region = "us-east-1"
+
+
+# =======================================================
+# BLUE/GREEN DEPLOYMENT
+# =======================================================
+
+active_color     = "blue"
+deployment_color = "green"
+
+blue_capacity  = 1
+green_capacity = 0
+
+expected_healthy_targets = 1
+
+
+# =======================================================
+# DOMAIN / DNS
+# =======================================================
+
+route53_zone_id    = "REPLACE_WITH_HOSTED_ZONE_ID"
+domain_name        = "REPLACE_WITH_DOMAIN"
+origin_domain_name = "REPLACE_WITH_ORIGIN_DOMAIN"
+
+
+# =======================================================
+# SSH / IAM / MONITORING
+# =======================================================
+
+key        = "REPLACE_WITH_EC2_KEY_PAIR_NAME"
+my_email   = "REPLACE_WITH_EMAIL"
+alert_emails = [
+  "REPLACE_WITH_ALERT_EMAIL"
+]
+
+my_ip_cidr = "REPLACE_WITH_PUBLIC_IP/32"
+
+
+# =======================================================
+# BASTION
+# =======================================================
+
+bastion_ami         = "REPLACE_WITH_BASTION_AMI_ID"
+bastion_instance_type = "t3.micro"
+
+
+# =======================================================
+# APPLICATION / ASG
+# =======================================================
+
+app_ami      = "REPLACE_WITH_APPLICATION_AMI_ID"
+instance_type = "t2.micro"
+
+
+# =======================================================
+# DATABASE
+# =======================================================
+
+db_name     = "pyfleet-db"
+db_username = "pyfleet-db-user"
+db_password = "REPLACE_WITH_STRONG_DATABASE_PASSWORD"
+
+
+# =======================================================
+# COST MONITORING
+# =======================================================
+
+budget_amount = 10
+
+
+# =======================================================
+# CLOUDFRONT / ALB ORIGIN VALIDATION
+# =======================================================
+
+origin_header_name     = "x-pyfleet-origin-verify"
+cloudfront_origin_secret = "REPLACE_WITH_LONG_RANDOM_SECRET"
+
+
+# =======================================================
+# WAF
+# =======================================================
+
+admin_ip_allowlist = [
+  "REPLACE_WITH_ADMIN_IP/32"
+]
