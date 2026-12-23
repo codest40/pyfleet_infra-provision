@@ -156,6 +156,7 @@ module "cloudfront" {
 # -------------------------
 # ASG MODULES (Blue/Green)
 # -------------------------
+
 module "asg_blue" {
   source                    = "./modules/asg"
   name_suffix               = "blue"
@@ -170,11 +171,14 @@ module "asg_blue" {
   alb_target_group_arn      = module.alb.web_tg_blue_arn
   ecr_repo_url              = module.ecr.repo_url
   iam_instance_profile_name = module.iam.instance_profile_name
-  min_size                  = var.active_color == "blue" ? var.required_capacity : 0
-  max_size                  = 2
-  desired_capacity          = var.active_color == "blue" ? var.required_capacity : 0
-  environment               = var.env
+
+  min_size         = var.blue_capacity
+  max_size         = 2
+  desired_capacity = var.blue_capacity
+
+  environment = var.env
 }
+
 
 module "asg_green" {
   source                    = "./modules/asg"
@@ -190,11 +194,14 @@ module "asg_green" {
   alb_target_group_arn      = module.alb.web_tg_green_arn
   ecr_repo_url              = module.ecr.repo_url
   iam_instance_profile_name = module.iam.instance_profile_name
-  min_size                  = var.active_color == "green" ? var.required_capacity : 0
-  max_size                  = 2
-  desired_capacity          = var.active_color == "green" ? var.required_capacity : 0
-  environment               = var.env
+
+  min_size         = var.green_capacity
+  max_size         = 2
+  desired_capacity = var.green_capacity
+
+  environment = var.env
 }
+
 
 # =========================
 # BASTION MODUlE
