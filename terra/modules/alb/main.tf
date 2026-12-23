@@ -1,3 +1,4 @@
+
 # =======================================================
 # ALB MODULE - PYFLEET (CloudFront-ready)
 # =======================================================
@@ -6,6 +7,7 @@
 # - Target Groups (Blue / Green)
 # - HTTPS Listener + HTTP → HTTPS Redirect
 # - ALB Logging
+# - Deployment Health Check Dependency
 # =======================================================
 
 # -------------------------
@@ -23,7 +25,7 @@ resource "aws_security_group" "alb_sg" {
   description = "Allow only HTTPS from CloudFront alone"
   vpc_id      = var.vpc_id
 
-  # Allow HTTPS from CloudFront 
+  # Allow HTTPS from CloudFront
   ingress {
     from_port       = 443
     to_port         = 443
@@ -37,7 +39,6 @@ resource "aws_security_group" "alb_sg" {
     protocol    = "tcp"
     cidr_blocks = var.my_ip
   }
-
 
   # Allow all outbound
   egress {
@@ -55,7 +56,7 @@ resource "aws_security_group" "alb_sg" {
 # -------------------------
 resource "aws_s3_bucket" "alb_logs" {
   bucket = var.alb_logs_bucket
-  tags   = merge(var.tags, { "Purpose" = "ALB access logs" })
+  tags   = merge(var.tags, { Purpose = "ALB access logs" })
 }
 
 # -------------------------
@@ -105,6 +106,17 @@ resource "aws_lb_target_group" "web_tg_green" {
   tags = var.tags
 }
 
+# -------------------------------------------------------
+# DEPLOYMENT HEALTH CHECK DEPENDENCY BRIDGE
+# -------------------------------------------------------
+# Receives the health-check execution ID from root.
+# It does not perform another health check.
+# It provides a resource dependency for the HTTPS listener.
+
+resource "terraform_data" "health_check_gate" {
+  input = var.health_check_result
+}
+
 # -------------------------
 # HTTPS LISTENER
 # -------------------------
@@ -116,8 +128,18 @@ resource "aws_lb_listener" "https" {
   certificate_arn   = var.certificate_arn
 
   default_action {
-    type             = "forward"
-    target_group_arn = var.active_color == "blue" ? aws_lb_target_group.web_tg_blue.arn : aws_lb_target_group.web_tg_green.arn
+    type = "forward"
+
+    target_group_arn = (
+      var.active_color == "blue"
+      ? aws_lb_target_group.web_tg_blue.arn
+      : aws_lb_target_group.web_tg_green.arn
+    )
   }
+
+  # Listener waits for successful deployment health verification.
+  depends_on = [
+    terraform_data.health_check_gate
+  ]
 }
 
