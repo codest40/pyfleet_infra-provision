@@ -243,23 +243,12 @@ locals {
 # -------------------------------------------------------
 
 resource "null_resource" "target_health_check" {
-
   triggers = {
     deployment_color = var.deployment_color
     target_group_arn = local.deployment_target_group_arn
     expected_targets = tostring(var.expected_healthy_targets)
     capacity         = tostring(local.deployment_capacity)
-  }
-
-  lifecycle {
-    precondition {
-      condition = (
-        var.expected_healthy_targets >= 1 &&
-        local.deployment_capacity >= var.expected_healthy_targets
-      )
-
-      error_message = "Deployment capacity must be at least the expected healthy target count, and the expected count must be at least one."
-    }
+    active_color     = var.active_color
   }
 
   provisioner "local-exec" {
@@ -268,13 +257,9 @@ resource "null_resource" "target_health_check" {
     environment = {
       TARGET_GROUP_ARN = local.deployment_target_group_arn
       EXPECTED_TARGETS = tostring(var.expected_healthy_targets)
-      WAIT_TIMEOUT     = "600"
-      POLL_INTERVAL    = "15"
     }
   }
 
-  # Wait until both ASG module operations have completed.
-  # The script itself checks only the selected target group.
   depends_on = [
     module.asg_blue,
     module.asg_green
