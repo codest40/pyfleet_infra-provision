@@ -110,7 +110,6 @@ resource "aws_lb_target_group" "web_tg_green" {
 # DEPLOYMENT HEALTH CHECK DEPENDENCY BRIDGE
 # -------------------------------------------------------
 # Receives the health-check execution ID from root.
-# It does not perform another health check.
 # It provides a resource dependency for the HTTPS listener.
 
 resource "terraform_data" "health_check_gate" {
