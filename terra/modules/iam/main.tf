@@ -21,18 +21,23 @@ resource "aws_iam_role" "ec2_role" {
 # -------------------------
 # Attach Policies to Role
 # -------------------------
-# Here we attach managed policies (like ECR read-only) to the EC2 role.
-# Can be extended to other policies if needed.
+
 resource "aws_iam_role_policy_attachment" "ecr_access" {
   role       = aws_iam_role.ec2_role.name
   policy_arn = var.ecr_policy_arn # from variable for flexibility
 }
 
+resource "aws_iam_role_policy_attachment" "cloudwatch_agent" {
+  role       = aws_iam_role.ec2_role.name
+  policy_arn = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
+}
+
 # -------------------------
 # IAM Instance Profile
 # -------------------------
-# EC2 instances need an instance profile to use the IAM role.
+
 resource "aws_iam_instance_profile" "ec2_instance_profile" {
   name = var.instance_profile_name # configurable via variable
   role = aws_iam_role.ec2_role.name
 }
+
