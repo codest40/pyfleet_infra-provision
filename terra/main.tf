@@ -1,3 +1,4 @@
+
 # =======================================================
 # ROOT MODULE
 # =======================================================
@@ -68,31 +69,15 @@ module "acm" {
   tags               = var.tags
 }
 
-# -------------------------
-# ALB MODULE 
-# -------------------------
-module "alb" {
-  source          = "./modules/alb"
-  vpc_id          = module.network.vpc_id
-  public_subnets  = module.network.public_alb_subnets
-  certificate_arn = module.acm.regional_cert_arn
-  active_color    = var.active_color
-  alb_logs_bucket = "pyfleet-alb-logs"
-  tags            = var.tags
-}
-
-
 # -------------------------------------------------------
 # CLOUDFRONT WAF
 # -------------------------------------------------------
-
 module "waf_cf" {
   source = "./modules/waf"
 
   name  = "pyfleet-cf-waf"
   scope = "CLOUDFRONT"
 
-  # Viewer-facing protection
   enable_rate_limiting = true
   login_rate_limit     = 10
   api_rate_limit       = 200
@@ -101,28 +86,26 @@ module "waf_cf" {
   admin_paths        = ["/admin", "/dashboard"]
 
   blocked_countries = ["CR", "BR"]
+
   enable_origin_header_validation = false
-  enable_logging = true
-  tags           = var.tags
+  enable_logging                  = true
+  tags                            = var.tags
 }
 
 # -------------------------------------------------------
 # REGIONAL ALB WAF
 # -------------------------------------------------------
-
 module "waf_alb" {
   source = "./modules/waf"
 
   name  = "pyfleet-alb-waf"
   scope = "REGIONAL"
 
-  # No duplicate viewer-facing rules.
   enable_rate_limiting = false
   admin_ip_allowlist   = []
   admin_paths          = []
   blocked_countries    = []
 
-  # Validate requests arriving from CloudFront.
   enable_origin_header_validation = true
   origin_header_name              = var.origin_header_name
   origin_header_value             = var.cloudfront_origin_secret
@@ -131,16 +114,15 @@ module "waf_alb" {
   tags           = var.tags
 }
 
-
 # -------------------------
 # CLOUD FRONT MODULE
 # -------------------------
 module "cloudfront" {
   source = "./modules/cloudfront"
 
-  name                = "pyfleet-cdn"
-  domain_name         = var.domain_name
-  origin_domain_name  = var.origin_domain_name
+  name               = "pyfleet-cdn"
+  domain_name        = var.domain_name
+  origin_domain_name = var.origin_domain_name
 
   certificate_arn = module.acm.cloudfront_cert_arn
   web_acl_arn     = module.waf_cf.web_acl_arn
@@ -152,9 +134,46 @@ module "cloudfront" {
   tags           = var.tags
 }
 
+# =========================
+# BASTION MODULE
+# =========================
+module "bastion" {
+  source            = "./modules/bastion"
+  ami               = var.bastion_ami
+  instance_type     = var.bastion_instance_type
+  key_name          = var.key
+  public_subnet_ids = module.network.public_bastion_subnets
+  vpc_id            = module.network.vpc_id
+  my_ip_cidr        = var.my_ip_cidr
+}
+
+# =========================
+# IAM MODULE
+# =========================
+module "iam" {
+  source = "./modules/iam"
+}
 
 # -------------------------
-# ASG MODULES (Blue/Green)
+# ALB MODULE
+# -------------------------
+module "alb" {
+  source          = "./modules/alb"
+  vpc_id          = module.network.vpc_id
+  public_subnets  = module.network.public_alb_subnets
+  certificate_arn = module.acm.regional_cert_arn
+
+  active_color    = var.active_color
+  alb_logs_bucket = "pyfleet-alb-logs"
+
+  # Consumed by the HTTPS listener only.
+  health_check_result = null_resource.target_health_check.id
+
+  tags = var.tags
+}
+
+# -------------------------
+# ASG MODULES (BLUE/GREEN)
 # -------------------------
 
 module "asg_blue" {
@@ -179,7 +198,6 @@ module "asg_blue" {
   environment = var.env
 }
 
-
 module "asg_green" {
   source                    = "./modules/asg"
   name_suffix               = "green"
@@ -202,10 +220,9 @@ module "asg_green" {
   environment = var.env
 }
 
-
-# -------------------------
-# DEPLOYMENT HEALTH CHECK
-# -------------------------
+# -------------------------------------------------------
+# DYNAMIC DEPLOYMENT TARGET SELECTION
+# -------------------------------------------------------
 
 locals {
   deployment_target_group_arn = (
@@ -221,12 +238,28 @@ locals {
   )
 }
 
+# -------------------------------------------------------
+# TARGET GROUP HEALTH CHECK
+# -------------------------------------------------------
+
 resource "null_resource" "target_health_check" {
+
   triggers = {
     deployment_color = var.deployment_color
     target_group_arn = local.deployment_target_group_arn
-    expected_targets = var.expected_healthy_targets
-    capacity         = local.deployment_capacity
+    expected_targets = tostring(var.expected_healthy_targets)
+    capacity         = tostring(local.deployment_capacity)
+  }
+
+  lifecycle {
+    precondition {
+      condition = (
+        var.expected_healthy_targets >= 1 &&
+        local.deployment_capacity >= var.expected_healthy_targets
+      )
+
+      error_message = "Deployment capacity must be at least the expected healthy target count, and the expected count must be at least one."
+    }
   }
 
   provisioner "local-exec" {
@@ -234,10 +267,14 @@ resource "null_resource" "target_health_check" {
 
     environment = {
       TARGET_GROUP_ARN = local.deployment_target_group_arn
-      EXPECTED_TARGETS = var.expected_healthy_targets
+      EXPECTED_TARGETS = tostring(var.expected_healthy_targets)
+      WAIT_TIMEOUT     = "600"
+      POLL_INTERVAL    = "15"
     }
   }
 
+  # Wait until both ASG module operations have completed.
+  # The script itself checks only the selected target group.
   depends_on = [
     module.asg_blue,
     module.asg_green
@@ -245,22 +282,8 @@ resource "null_resource" "target_health_check" {
 }
 
 # =========================
-# BASTION MODUlE
+# DB MODULE
 # =========================
-module "bastion" {
-  source            = "./modules/bastion"
-  ami               = var.bastion_ami
-  instance_type     = var.bastion_instance_type
-  key_name          = var.key
-  public_subnet_ids = module.network.public_bastion_subnets
-  vpc_id            = module.network.vpc_id
-  my_ip_cidr        = var.my_ip_cidr
-}
-
-# =========================
-# DB MODUlE
-# =========================
-
 module "db" {
   source = "./modules/db"
 
@@ -281,7 +304,7 @@ module "db" {
 
   db_instance_class = "db.t3.medium"
 
-  multi_az     = true
+  multi_az      = true
   replica_count = 1
 
   tags = {
@@ -289,7 +312,6 @@ module "db" {
     Project = "pyfleet"
   }
 }
-
 
 # =========================
 # DNS AUTOMATION MODULE
@@ -309,14 +331,6 @@ module "dns_auto" {
   alb_zone_id  = module.alb.alb_zone_id
 }
 
-
-# =========================
-# IAM MODULE
-# =========================
-module "iam" {
-  source = "./modules/iam"
-}
-
 # =========================
 # MONITORING MODULE
 # =========================
@@ -327,18 +341,31 @@ module "monitoring" {
   dashboard_name = "pyfleet-sre-dashboard"
   alert_email    = var.my_email
   alb_name       = module.alb.alb_name
-  asg_name       = var.active_color == "blue" ? module.asg_blue.asg_name : module.asg_green.asg_name
+
+  asg_name = (
+    var.active_color == "blue"
+    ? module.asg_blue.asg_name
+    : module.asg_green.asg_name
+  )
+
   target_groups = {
-    blue  = { name = "pyfleet-tg-blue", arn = module.alb.web_tg_blue_arn }
-    green = { name = "pyfleet-tg-green", arn = module.alb.web_tg_green_arn }
+    blue = {
+      name = "pyfleet-tg-blue"
+      arn  = module.alb.web_tg_blue_arn
+    }
+
+    green = {
+      name = "pyfleet-tg-green"
+      arn  = module.alb.web_tg_green_arn
+    }
   }
+
   tags = {
     Project = var.project_name
     Env     = "dev"
     Owner   = "DevOps"
   }
 }
-
 
 # =========================
 # COST MONITORING MODULE
@@ -348,6 +375,7 @@ module "cost_monitoring" {
   project_name        = var.project_name
   daily_budget_amount = var.budget_amount
   alert_emails        = var.alert_emails
+
   tags = {
     Project   = var.project_name
     Env       = "dev"
@@ -355,4 +383,3 @@ module "cost_monitoring" {
     ManagedBy = "Terraform"
   }
 }
-
