@@ -25,6 +25,26 @@ variable "required_capacity" {
   default     = 2
 }
 
+variable "blue_capacity" {
+  description = "Minimum and desired capacity for the blue ASG"
+  type        = number
+
+  validation {
+    condition     = var.blue_capacity >= 0 && var.blue_capacity <= 2
+    error_message = "Blue capacity must be between 0 and 2."
+  }
+}
+
+variable "green_capacity" {
+  description = "Minimum and desired capacity for the green ASG"
+  type        = number
+
+  validation {
+    condition     = var.green_capacity >= 0 && var.green_capacity <= 2
+    error_message = "Green capacity must be between 0 and 2."
+  }
+}
+
 # -------------------------
 # Domain
 # -------------------------
