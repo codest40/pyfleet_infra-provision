@@ -203,6 +203,47 @@ module "asg_green" {
 }
 
 
+# -------------------------
+# DEPLOYMENT HEALTH CHECK
+# -------------------------
+
+locals {
+  deployment_target_group_arn = (
+    var.deployment_color == "blue"
+    ? module.alb.web_tg_blue_arn
+    : module.alb.web_tg_green_arn
+  )
+
+  deployment_capacity = (
+    var.deployment_color == "blue"
+    ? var.blue_capacity
+    : var.green_capacity
+  )
+}
+
+resource "null_resource" "target_health_check" {
+  triggers = {
+    deployment_color = var.deployment_color
+    target_group_arn = local.deployment_target_group_arn
+    expected_targets = var.expected_healthy_targets
+    capacity         = local.deployment_capacity
+  }
+
+  provisioner "local-exec" {
+    command = "bash ${path.module}/scripts/check-target-health.sh"
+
+    environment = {
+      TARGET_GROUP_ARN = local.deployment_target_group_arn
+      EXPECTED_TARGETS = var.expected_healthy_targets
+    }
+  }
+
+  depends_on = [
+    module.asg_blue,
+    module.asg_green
+  ]
+}
+
 # =========================
 # BASTION MODUlE
 # =========================
