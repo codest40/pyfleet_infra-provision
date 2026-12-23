@@ -42,3 +42,17 @@ output "alb_logs_prefix" {
   value = var.alb_logs_prefix
 }
 
+output "alb_arn_suffix" {
+  description = "ALB ARN suffix used for CloudWatch metric dimensions"
+  value       = aws_lb.web_alb.arn_suffix
+}
+
+output "web_tg_blue_arn_suffix" {
+  description = "Blue target group ARN suffix used for CloudWatch metric dimensions"
+  value       = aws_lb_target_group.web_tg_blue.arn_suffix
+}
+
+output "web_tg_green_arn_suffix" {
+  description = "Green target group ARN suffix used for CloudWatch metric dimensions"
+  value       = aws_lb_target_group.web_tg_green.arn_suffix
+}

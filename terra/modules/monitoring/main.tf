@@ -110,9 +110,7 @@ resource "aws_cloudwatch_metric_alarm" "asg_insufficient_capacity" {
   threshold           = 1
   comparison_operator = "LessThanThreshold"
 
-  dimensions = {
-    AutoScalingGroupName = var.asg_name
-  }
+  dimensions = { AutoScalingGroupName = var.asg_name }
 
   alarm_actions = [aws_sns_topic.alerts.arn]
   ok_actions    = [aws_sns_topic.alerts.arn]
@@ -165,7 +163,7 @@ resource "aws_cloudwatch_dashboard" "service_dashboard" {
 
         properties = {
           title  = "ALB Request Count"
-          region = "us-east-1"
+          region = var.region
 
           metrics = [
             [
@@ -193,7 +191,7 @@ resource "aws_cloudwatch_dashboard" "service_dashboard" {
 
         properties = {
           title  = "ALB 5XX Errors"
-          region = "us-east-1"
+          region = var.region
 
           metrics = [
             [
@@ -221,7 +219,7 @@ resource "aws_cloudwatch_dashboard" "service_dashboard" {
 
         properties = {
           title  = "ALB Target Response Time (p95)"
-          region = "us-east-1"
+          region = var.region
 
           metrics = [
             [
@@ -249,7 +247,7 @@ resource "aws_cloudwatch_dashboard" "service_dashboard" {
 
         properties = {
           title  = "Target Group Healthy / Unhealthy Hosts"
-          region = "us-east-1"
+          region = var.region
 
           metrics = flatten([
             for tg_key, tg in var.target_groups : [
@@ -289,7 +287,7 @@ resource "aws_cloudwatch_dashboard" "service_dashboard" {
 
         properties = {
           title  = "ASG InService Instances"
-          region = "us-east-1"
+          region = var.region
 
           metrics = [
             [

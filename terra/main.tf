@@ -162,13 +162,10 @@ module "alb" {
   public_subnets  = module.network.public_alb_subnets
   certificate_arn = module.acm.regional_cert_arn
 
-  active_color    = var.active_color
-  alb_logs_bucket = "pyfleet-alb-logs"
-
-  # Consumed by the HTTPS listener only.
+  active_color        = var.active_color
+  alb_logs_bucket     = "pyfleet-alb-logs"
   health_check_result = null_resource.target_health_check.id
-
-  tags = var.tags
+  tags                = var.tags
 }
 
 # -------------------------
@@ -324,7 +321,8 @@ module "monitoring" {
   environment    = "dev"
   dashboard_name = "pyfleet-sre-dashboard"
   alert_email    = var.my_email
-  alb_name       = module.alb.alb_name
+  alb_name       = module.alb.alb_arn_suffix
+  region         = var.region
 
   asg_name = (
     var.active_color == "blue"
@@ -334,12 +332,12 @@ module "monitoring" {
 
   target_groups = {
     blue = {
-      name = "pyfleet-tg-blue"
+      name = module.alb.web_tg_blue_arn_suffix
       arn  = module.alb.web_tg_blue_arn
     }
 
     green = {
-      name = "pyfleet-tg-green"
+      name = module.alb.web_tg_green_arn_suffix
       arn  = module.alb.web_tg_green_arn
     }
   }

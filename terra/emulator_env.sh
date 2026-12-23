@@ -16,3 +16,8 @@ export AWS_DISABLE_HOST_PREFIX_INJECTION=true
 export AWS_REGION=us-east-1
 
 export AWS_DEFAULT_REGION=us-east-1
+
+aws sts get-caller-identity \
+  --endpoint-url "$AWS_ENDPOINT_URL" \
+  --no-verify-ssl
+

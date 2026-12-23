@@ -13,6 +13,11 @@ variable "environment" {
   type        = string
 }
 
+variable "region" {
+  description = "AWS region where monitored resources are deployed"
+  type        = string
+}
+
 variable "tags" {
   description = "Common tags applied to all monitoring resources"
   type        = map(string)
