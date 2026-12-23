@@ -3,12 +3,11 @@
 # =======================================================
 
 variable "my_ip" {
-  description = "My local Ip for testing"
+  description = "My local IP for testing"
   type        = list(string)
   default     = ["105.117.11.54/32"]
 }
 
-# VPC ID 
 variable "vpc_id" {
   description = "ID of the VPC where the ALB will be created"
   type        = string
@@ -46,6 +45,16 @@ variable "active_color" {
   description = "Which target group receives traffic: blue or green"
   type        = string
   default     = "blue"
+
+  validation {
+    condition     = contains(["blue", "green"], var.active_color)
+    error_message = "Active color must be blue or green."
+  }
+}
+
+variable "health_check_result" {
+  description = "Execution ID of the root deployment health-check resource"
+  type        = string
 }
 
 variable "alb_logs_bucket" {
@@ -62,6 +71,7 @@ variable "alb_logs_prefix" {
 variable "tags" {
   description = "Common tags applied to all ALB resources"
   type        = map(string)
+
   default = {
     Project = "pyfleet"
     Owner   = "DevOps"
