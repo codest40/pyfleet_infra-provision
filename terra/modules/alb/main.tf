@@ -5,7 +5,7 @@
 # - Security Group (CloudFront-aware)
 # - Application Load Balancer
 # - Target Groups (Blue / Green)
-# - HTTPS Listener + HTTP → HTTPS Redirect
+# - HTTPS Listener
 # - ALB Logging
 # - Deployment Health Check Dependency
 # =======================================================
