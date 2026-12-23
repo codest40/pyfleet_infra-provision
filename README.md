@@ -1,6 +1,6 @@
 # Infra Provisioning — Cloud Infrastructure & CI/CD Platform
 
-PyFleet project is an AWS-based infrastructure and CI/CD project designed to demonstrate a **production-oriented DevOps workflow** using Infrastructure as Code, secure CI/CD pipelines, and cloud-native best practices.
+PyFleet project is an AWS-based infrastructure and CI/CD project designed to demonstrate a **production-oriented DevOps workflow** using Infrastructure as Code and cloud-native best practices.
 
 This repository focuses on correctness, separation of concerns, and gradual infrastructure maturity.
 
