@@ -142,3 +142,26 @@ resource "aws_lb_listener" "https" {
   ]
 }
 
+
+# -------------------------------------------------------
+# DEPLOYMENT LISTENER
+# -------------------------------------------------------
+# Associates the target group being deployed with the ALB
+# before the health check runs.
+# Port 8080 is deliberately not opened in the ALB security group.
+
+resource "aws_lb_listener" "deployment" {
+  load_balancer_arn = aws_lb.web_alb.arn
+  port              = 8080
+  protocol          = "HTTP"
+
+  default_action {
+    type = "forward"
+
+    target_group_arn = (
+      var.deployment_color == "blue"
+      ? aws_lb_target_group.web_tg_blue.arn
+      : aws_lb_target_group.web_tg_green.arn
+    )
+  }
+}

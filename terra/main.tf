@@ -163,6 +163,7 @@ module "alb" {
   certificate_arn = module.acm.regional_cert_arn
 
   active_color        = var.active_color
+  deployment_color    = var.deployment_color
   alb_logs_bucket     = "pyfleet-alb-logs"
   health_check_result = null_resource.target_health_check.id
   tags                = var.tags
@@ -240,11 +241,12 @@ locals {
 
 resource "null_resource" "target_health_check" {
   triggers = {
-    deployment_color = var.deployment_color
-    target_group_arn = local.deployment_target_group_arn
-    expected_targets = tostring(var.expected_healthy_targets)
-    capacity         = tostring(local.deployment_capacity)
-    active_color     = var.active_color
+    deployment_color        = var.deployment_color
+    target_group_arn        = local.deployment_target_group_arn
+    expected_targets        = tostring(var.expected_healthy_targets)
+    deployment_listener_arn = module.alb.deployment_listener_arn
+    capacity                = tostring(local.deployment_capacity)
+    active_color            = var.active_color
   }
 
   provisioner "local-exec" {

@@ -56,3 +56,8 @@ output "web_tg_green_arn_suffix" {
   description = "Green target group ARN suffix used for CloudWatch metric dimensions"
   value       = aws_lb_target_group.web_tg_green.arn_suffix
 }
+
+output "deployment_listener_arn" {
+  description = "ARN of the listener associating the deployment target group with the ALB"
+  value       = aws_lb_listener.deployment.arn
+}

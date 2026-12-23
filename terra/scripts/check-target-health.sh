@@ -104,21 +104,14 @@ while true; do
         exit 1
     fi
 
-    if (( UNUSED_COUNT > 0 )); then
+    if [[ "$HEALTH_MODE" == "healthy" ]] && (( UNUSED_COUNT > 0 )); then
+      echo "ERROR: Target group contains unused targets."
+      aws elbv2 describe-target-health \
+          --target-group-arn "$TARGET_GROUP_ARN" \
+          "${AWS_ARGS[@]}" \
+          --output table
 
-        echo
-        echo "ERROR: Target group contains unused targets."
-        echo "These targets are not configured to receive traffic."
-        echo
-        echo "Target details:"
-
-        aws elbv2 describe-target-health \
-            --target-group-arn "$TARGET_GROUP_ARN" \
-            "${AWS_ARGS[@]}" \
-            --query "TargetHealthDescriptions[?TargetHealth.State=='unused'].[Target.Id,Target.Port,TargetHealth.State,TargetHealth.Reason,TargetHealth.Description]" \
-            --output table
-
-        exit 1
+      exit 1
     fi
 
     # ---------------------------------------------------

@@ -78,3 +78,14 @@ variable "tags" {
     Env     = "dev"
   }
 }
+
+variable "deployment_color" {
+  description = "Which target group is currently receiving the new deployment: blue or green"
+  type        = string
+  default     = "green"
+
+  validation {
+    condition     = contains(["blue", "green"], var.deployment_color)
+    error_message = "Deployment color must be blue or green."
+  }
+}

@@ -83,7 +83,7 @@ resource "aws_route53_record" "validation" {
   for_each = local.validation_options
 
   zone_id = var.route53_zone_id
-  name    = each.value.name
+  name = trimsuffix(each.value.name, ".")
   type    = each.value.type
   ttl     = 60
 
