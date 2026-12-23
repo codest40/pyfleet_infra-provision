@@ -2,7 +2,6 @@
 # ALB MODULE OUTPUTS - PYFLEET
 # =======================================================
 
-# ALB name
 output "alb_name" {
   value = aws_lb.web_alb.name
 }
@@ -42,3 +41,4 @@ output "web_alb_arn" {
 output "alb_logs_prefix" {
   value = var.alb_logs_prefix
 }
+
