@@ -45,6 +45,22 @@ variable "green_capacity" {
   }
 }
 
+variable "deployment_color" {
+  description = "Color of the environment being provisioned and health-checked"
+  type        = string
+
+  validation {
+    condition     = contains(["blue", "green"], var.deployment_color)
+    error_message = "Deployment color must be blue or green."
+  }
+}
+
+variable "expected_healthy_targets" {
+  description = "Number of healthy targets required before traffic switching"
+  type        = number
+  default     = 1
+}
+
 # -------------------------
 # Domain
 # -------------------------
