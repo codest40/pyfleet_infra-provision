@@ -11,6 +11,12 @@ variable "region" {
   default     = "us-east-1"
 }
 
+variable "budget_account_id" {
+  description = "Optional AWS account ID for Budgets."
+  type        = string
+  default     = null
+  nullable    = true
+}
 # -------------------------
 # ASG / Blue-Green Deployment
 # -------------------------
@@ -64,10 +70,6 @@ variable "expected_healthy_targets" {
 # -------------------------
 # Domain
 # -------------------------
-variable "route53_zone_id" {
-  description = "Existing Route 53 hosted zone ID"
-  type        = string
-}
 
 variable "domain_name" {
   description = "Public application hostname served through CloudFront"

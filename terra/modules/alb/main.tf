@@ -18,6 +18,59 @@ data "aws_ec2_managed_prefix_list" "cloudfront" {
 }
 
 # -------------------------
+# ALB ACCESS LOGS S3 BUCKET
+# -------------------------
+
+data "aws_caller_identity" "current" {}
+
+resource "aws_s3_bucket" "alb_logs" {
+  bucket = "pyfleet-alb-logs"
+
+  tags = merge(var.tags, {
+    Purpose = "ALB access logs"
+  })
+}
+
+resource "aws_s3_bucket_policy" "alb_logs" {
+  bucket = aws_s3_bucket.alb_logs.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+
+    Statement = [
+      {
+        Sid    = "AllowELBLogDeliveryGetBucketAcl"
+        Effect = "Allow"
+
+        Principal = {
+          Service = "logdelivery.elasticloadbalancing.amazonaws.com"
+        }
+
+        Action   = "s3:GetBucketAcl"
+        Resource = aws_s3_bucket.alb_logs.arn
+      },
+      {
+        Sid    = "AllowELBLogDeliveryPutObject"
+        Effect = "Allow"
+
+        Principal = {
+          Service = "logdelivery.elasticloadbalancing.amazonaws.com"
+        }
+
+        Action   = "s3:PutObject"
+        Resource = "${aws_s3_bucket.alb_logs.arn}/AWSLogs/${data.aws_caller_identity.current.account_id}/*"
+
+        Condition = {
+          StringEquals = {
+            "aws:SourceAccount" = data.aws_caller_identity.current.account_id
+          }
+        }
+      }
+    ]
+  })
+}
+
+# -------------------------
 # ALB SECURITY GROUP
 # -------------------------
 resource "aws_security_group" "alb_sg" {
@@ -51,13 +104,6 @@ resource "aws_security_group" "alb_sg" {
   tags = merge(var.tags, { Name = var.alb_sg_name })
 }
 
-# -------------------------
-# ALB LOGGING BUCKET
-# -------------------------
-resource "aws_s3_bucket" "alb_logs" {
-  bucket = var.alb_logs_bucket
-  tags   = merge(var.tags, { Purpose = "ALB access logs" })
-}
 
 # -------------------------
 # APPLICATION LOAD BALANCER
@@ -70,11 +116,14 @@ resource "aws_lb" "web_alb" {
 
   access_logs {
     bucket  = aws_s3_bucket.alb_logs.bucket
-    prefix  = var.alb_logs_prefix
+    prefix  = "alb-logs"
     enabled = true
   }
 
   tags = var.tags
+  depends_on = [
+    aws_s3_bucket_policy.alb_logs
+  ]
 }
 
 # -------------------------

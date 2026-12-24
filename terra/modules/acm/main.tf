@@ -3,6 +3,19 @@
 # =======================================================
 
 # -------------------------------------------------------
+# ROUTE 53 HOSTED ZONE
+# -------------------------------------------------------
+
+resource "aws_route53_zone" "main" {
+  name = var.domain_name
+
+  comment = "Pyfleet DNS hosted zone"
+
+  tags = merge(var.tags, {
+    Name = "pyfleet-hosted-zone"
+  })
+}
+# -------------------------------------------------------
 # REGIONAL CERTIFICATE FOR ALB
 # -------------------------------------------------------
 
@@ -81,11 +94,11 @@ locals {
 
 resource "aws_route53_record" "validation" {
   for_each = local.validation_options
-
-  zone_id = var.route53_zone_id
-  name = trimsuffix(each.value.name, ".")
-  type    = each.value.type
-  ttl     = 60
+  zone_id  = aws_route53_zone.main.zone_id
+  #name    = trimsuffix(each.value.name, ".")
+  name = each.value.name
+  type = each.value.type
+  ttl  = 60
 
   records = [each.value.value]
 

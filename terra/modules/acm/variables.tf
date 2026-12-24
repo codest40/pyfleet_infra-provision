@@ -8,11 +8,6 @@ variable "origin_domain_name" {
   type        = string
 }
 
-variable "route53_zone_id" {
-  description = "Existing Route 53 hosted zone ID"
-  type        = string
-}
-
 variable "tags" {
   description = "Common resource tags"
   type        = map(string)

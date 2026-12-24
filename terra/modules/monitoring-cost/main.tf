@@ -24,7 +24,7 @@ resource "aws_budgets_budget" "daily_budget" {
   time_unit    = "DAILY"
   limit_amount = var.daily_budget_amount
   limit_unit   = "USD"
-
+  account_id   = var.account_id
   # Optional: basic service filter (tags are not allowed)
   cost_types {
     include_credit             = true

@@ -31,7 +31,8 @@ output "https_listener_arn" {
 }
 
 output "alb_logs_bucket" {
-  value = aws_s3_bucket.alb_logs.bucket
+  description = "S3 bucket created for ALB access logs"
+  value       = aws_s3_bucket.alb_logs.bucket
 }
 
 output "web_alb_arn" {
@@ -39,12 +40,7 @@ output "web_alb_arn" {
 }
 
 output "alb_logs_prefix" {
-  value = var.alb_logs_prefix
-}
-
-output "alb_arn_suffix" {
-  description = "ALB ARN suffix used for CloudWatch metric dimensions"
-  value       = aws_lb.web_alb.arn_suffix
+  value = "alb-logs"
 }
 
 output "web_tg_blue_arn_suffix" {

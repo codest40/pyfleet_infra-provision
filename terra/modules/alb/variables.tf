@@ -57,17 +57,6 @@ variable "health_check_result" {
   type        = string
 }
 
-variable "alb_logs_bucket" {
-  description = "S3 bucket for ALB access logs"
-  type        = string
-}
-
-variable "alb_logs_prefix" {
-  description = "Prefix inside S3 bucket for ALB logs"
-  type        = string
-  default     = "alb-logs"
-}
-
 variable "tags" {
   description = "Common tags applied to all ALB resources"
   type        = map(string)

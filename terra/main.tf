@@ -64,8 +64,25 @@ module "acm" {
 
   domain_name        = var.domain_name
   origin_domain_name = var.origin_domain_name
-  route53_zone_id    = var.route53_zone_id
   tags               = var.tags
+}
+
+# =========================
+# DNS AUTOMATION MODULE
+# =========================
+module "dns_auto" {
+  source = "./modules/dns-auto"
+
+  route53_zone_id = module.acm.hosted_zone_id
+
+  domain_name        = var.domain_name
+  origin_domain_name = var.origin_domain_name
+
+  cloudfront_domain = module.cloudfront.distribution_domain_name
+  cloudfront_zone   = module.cloudfront.distribution_hosted_zone_id
+
+  alb_dns_name = module.alb.alb_dns_name
+  alb_zone_id  = module.alb.alb_zone_id
 }
 
 # -------------------------------------------------------
@@ -164,7 +181,6 @@ module "alb" {
 
   active_color        = var.active_color
   deployment_color    = var.deployment_color
-  alb_logs_bucket     = "pyfleet-alb-logs"
   health_check_result = null_resource.target_health_check.id
   tags                = var.tags
 }
@@ -297,24 +313,6 @@ module "db" {
 }
 
 # =========================
-# DNS AUTOMATION MODULE
-# =========================
-module "dns_auto" {
-  source = "./modules/dns-auto"
-
-  route53_zone_id = var.route53_zone_id
-
-  domain_name        = var.domain_name
-  origin_domain_name = var.origin_domain_name
-
-  cloudfront_domain = module.cloudfront.distribution_domain_name
-  cloudfront_zone   = module.cloudfront.distribution_hosted_zone_id
-
-  alb_dns_name = module.alb.alb_dns_name
-  alb_zone_id  = module.alb.alb_zone_id
-}
-
-# =========================
 # MONITORING MODULE
 # =========================
 module "monitoring" {
@@ -356,6 +354,7 @@ module "monitoring" {
 # =========================
 module "cost_monitoring" {
   source              = "./modules/monitoring-cost"
+  account_id          = var.budget_account_id
   project_name        = var.project_name
   daily_budget_amount = var.budget_amount
   alert_emails        = var.alert_emails
